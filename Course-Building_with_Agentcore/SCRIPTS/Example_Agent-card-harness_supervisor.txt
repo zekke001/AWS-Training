@@ -1,0 +1,59 @@
+{
+  "protocolVersion": "0.3.0",
+  "name": "harness_supervisor",
+  "description": "Coordinates Expert and Operator agents, delegates requests to the appropriate specialist, and combines their results into a consolidated response.",
+  "url": "https://supervisor.example.com/a2a",
+  "preferredTransport": "JSONRPC",
+  "version": "1.0.0",
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false
+  },
+  "defaultInputModes": [
+    "text/plain"
+  ],
+  "defaultOutputModes": [
+    "text/plain"
+  ],
+  "skills": [
+    {
+      "id": "expert_consultation",
+      "name": "Consult Expert Agent",
+      "description": "Delegates specialist knowledge questions to the Expert agent and returns an explanation based on its response.",
+      "tags": [
+        "expert",
+        "knowledge",
+        "delegation"
+      ],
+      "examples": [
+        "Ask the Expert agent to explain when to use a knowledge base with an AI agent."
+      ]
+    },
+    {
+      "id": "operator_delegation",
+      "name": "Delegate to Operator Agent",
+      "description": "Delegates operational requests to the Operator agent, subject to its available tools and permissions, and reports the result.",
+      "tags": [
+        "operator",
+        "actions",
+        "delegation"
+      ],
+      "examples": [
+        "Ask the Operator agent which operational tasks it can perform."
+      ]
+    },
+    {
+      "id": "coordinate_agents",
+      "name": "Coordinate Expert and Operator",
+      "description": "Coordinates requests requiring both specialist guidance and operational work, passes relevant context between steps, and consolidates the results.",
+      "tags": [
+        "supervisor",
+        "orchestration",
+        "multi-agent"
+      ],
+      "examples": [
+        "Consult the Expert about this task, then delegate the supported actions to the Operator and summarize the results."
+      ]
+    }
+  ]
+}

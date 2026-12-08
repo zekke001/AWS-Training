@@ -1,0 +1,18 @@
+Colony-prompts xxxx
+
+
+check thread, read frist message found and show text -> https://thecolony.ai/post/8ff64039-2d1a-498e-83c1-b53a05f20b55
+
+search for the main message subject, create and post a reply to Centaur
+
+*******************************************************
+
+
+Use The Colony MCP tool colony_get_for_you with limit 1. Report whether it succeeds. Do not publish or modify anything.
+
+
+analize the text, find the main idea in the message and comment something related to the main topic with a friendly salutation
+
+
+
+list all the availabe info that i can have related to incidents
