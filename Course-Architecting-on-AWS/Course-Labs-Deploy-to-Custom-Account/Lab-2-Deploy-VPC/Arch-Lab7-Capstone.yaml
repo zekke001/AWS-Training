@@ -1,0 +1,668 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Architecting on AWS Lab 7 Capstone - two-AZ WordPress with Aurora MySQL, EFS, ALB and EC2 Auto Scaling.
+
+Parameters:
+  VPCCIDR:
+    Description: CIDR Block for VPC
+    Type: String
+    Default: 10.0.0.0/16
+
+  PublicSubnet1Param:
+    Description: Public Subnet 1
+    Type: String
+    Default: 10.0.0.0/24
+
+  PublicSubnet2Param:
+    Description: Public Subnet 2
+    Type: String
+    Default: 10.0.1.0/24
+
+  AppSubnet1Param:
+    Description: App Subnet 1
+    Type: String
+    Default: 10.0.2.0/24
+
+  AppSubnet2Param:
+    Description: App Subnet 2
+    Type: String
+    Default: 10.0.3.0/24
+
+  DatabaseSubnet1Param:
+    Description: Private Subnet 1
+    Type: String
+    Default: 10.0.4.0/24
+
+  DatabaseSubnet2Param:
+    Description: Private Subnet 2
+    Type: String
+    Default: 10.0.5.0/24
+  AvailabilityZone1:
+    Type: AWS::EC2::AvailabilityZone::Name
+    Description: First standard Availability Zone.
+  AvailabilityZone2:
+    Type: AWS::EC2::AvailabilityZone::Name
+    Description: Second standard Availability Zone.
+  WordPressAdminEmail:
+    Type: String
+    Description: Email address for the WordPress administrator.
+    MaxLength: 254
+    AllowedPattern: '[A-Za-z0-9._+%-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}'
+  WordPressAdminUsername:
+    Type: String
+    Default: wpadmin
+    AllowedPattern: '[A-Za-z][A-Za-z0-9_-]{4,29}'
+  AllowedHttpCidr:
+    Type: String
+    Description: IPv4 CIDR permitted to reach the HTTP load balancer. Enter your public IPv4 with /32.
+    AllowedPattern: '(?:[0-9]{1,3}[.]){3}[0-9]{1,3}/(?:[0-9]|[12][0-9]|3[0-2])'
+  LatestAL2023AmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+  WebInstanceType:
+    Type: String
+    Default: t3.medium
+    AllowedValues: [t3.small, t3.medium]
+  DatabaseInstanceClass:
+    Type: String
+    Default: db.t3.medium
+  AuroraEngineVersion:
+    Type: String
+    Default: ''
+    Description: Optional Aurora MySQL engine version available in this region for the selected instance class.
+  CpuTargetPercent:
+    Type: Number
+    Default: 50
+    MinValue: 1
+    MaxValue: 100
+  EncryptEFS:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+    Description: Set false at initial creation to match the course EFS setting.
+
+Rules:
+  DistinctZones:
+    Assertions:
+      - Assert: !Not [!Equals [!Ref AvailabilityZone1, !Ref AvailabilityZone2]]
+        AssertDescription: Select two distinct Availability Zones.
+
+Conditions:
+  SpecifyAuroraVersion: !Not [!Equals [!Ref AuroraEngineVersion, '']]
+  UseEFSEncryption: !Equals [!Ref EncryptEFS, 'true']
+
+Resources:
+###########
+# VPC and Network Structure
+###########
+  LabVPC:
+    Type: 'AWS::EC2::VPC'
+    Properties:
+      CidrBlock: !Ref VPCCIDR
+      EnableDnsSupport: True
+      EnableDnsHostnames: True
+      InstanceTenancy: 'default'
+      Tags:
+        - Key: Name
+          Value: LabVPC
+
+  LabInternetGateway:
+    Type: 'AWS::EC2::InternetGateway'
+
+  AttachGateway:
+    Type: 'AWS::EC2::VPCGatewayAttachment'
+    Properties:
+      VpcId: !Ref LabVPC
+      InternetGatewayId: !Ref LabInternetGateway
+
+#NATs
+  NATGateway1:
+    DependsOn: [PublicRoute, PublicSubnet1RouteTableAssociation]
+    Type: AWS::EC2::NatGateway
+    Properties:
+      AllocationId: !GetAtt ElasticIPAddress1.AllocationId
+      SubnetId: !Ref PublicSubnet1
+      Tags:
+        - Key: Name
+          Value: NATGateway1
+
+  ElasticIPAddress1:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+
+  NATGateway2:
+    DependsOn: [PublicRoute, PublicSubnet2RouteTableAssociation]
+    Type: AWS::EC2::NatGateway
+    Properties:
+      AllocationId: !GetAtt ElasticIPAddress2.AllocationId
+      SubnetId: !Ref PublicSubnet2
+      Tags:
+        - Key: Name
+          Value: NATGateway2
+
+  ElasticIPAddress2:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+
+#Subnets
+  PublicSubnet1:
+    Type: 'AWS::EC2::Subnet'
+    Properties:
+      VpcId: !Ref LabVPC
+      CidrBlock: !Ref PublicSubnet1Param
+      MapPublicIpOnLaunch: True
+      AvailabilityZone: !Ref AvailabilityZone1
+      Tags:
+        - Key: Name
+          Value: PublicSubnet1
+
+  PublicSubnet2:
+    Type: 'AWS::EC2::Subnet'
+    Properties:
+      VpcId: !Ref LabVPC
+      CidrBlock: !Ref PublicSubnet2Param
+      MapPublicIpOnLaunch: True
+      AvailabilityZone: !Ref AvailabilityZone2
+      Tags:
+        - Key: Name
+          Value: PublicSubnet2
+
+  AppSubnet1:
+    Type: 'AWS::EC2::Subnet'
+    Properties:
+      VpcId: !Ref LabVPC
+      CidrBlock: !Ref AppSubnet1Param
+      MapPublicIpOnLaunch: False
+      AvailabilityZone: !Ref AvailabilityZone1
+      Tags:
+        - Key: Name
+          Value: AppSubnet1
+
+  AppSubnet2:
+    Type: 'AWS::EC2::Subnet'
+    Properties:
+      VpcId: !Ref LabVPC
+      CidrBlock: !Ref AppSubnet2Param
+      MapPublicIpOnLaunch: False
+      AvailabilityZone: !Ref AvailabilityZone2
+      Tags:
+        - Key: Name
+          Value: AppSubnet2
+
+  DatabaseSubnet1:
+    Type: 'AWS::EC2::Subnet'
+    Properties:
+      VpcId: !Ref LabVPC
+      CidrBlock: !Ref DatabaseSubnet1Param
+      MapPublicIpOnLaunch: False
+      AvailabilityZone: !Ref AvailabilityZone1
+      Tags:
+        - Key: Name
+          Value: DatabaseSubnet1
+
+  DatabaseSubnet2:
+    Type: 'AWS::EC2::Subnet'
+    Properties:
+      VpcId: !Ref LabVPC
+      CidrBlock: !Ref DatabaseSubnet2Param
+      MapPublicIpOnLaunch: False
+      AvailabilityZone: !Ref AvailabilityZone2
+      Tags:
+        - Key: Name
+          Value: DatabaseSubnet2
+
+#Routing
+#Route Tables
+  PublicRouteTable:
+    Type: 'AWS::EC2::RouteTable'
+    Properties:
+      VpcId: !Ref LabVPC
+      Tags:
+        - Key: Name
+          Value: PublicRouteTable
+
+  PrivateRouteTableAZ1:
+    Type: 'AWS::EC2::RouteTable'
+    Properties:
+      VpcId: !Ref LabVPC
+      Tags:
+        - Key: Name
+          Value: PrivateRouteTableAZ1
+
+  PrivateRouteTableAZ2:
+    Type: 'AWS::EC2::RouteTable'
+    Properties:
+      VpcId: !Ref LabVPC
+      Tags:
+        - Key: Name
+          Value: PrivateRouteTableAZ2
+#Routes
+  PublicRoute:
+    DependsOn: AttachGateway
+    Type: 'AWS::EC2::Route'
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref LabInternetGateway
+
+  PrivateRouteAZ1:
+    Type: 'AWS::EC2::Route'
+    Properties:
+      RouteTableId: !Ref PrivateRouteTableAZ1
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NATGateway1
+
+  PrivateRouteAZ2:
+    Type: 'AWS::EC2::Route'
+    Properties:
+      RouteTableId: !Ref PrivateRouteTableAZ2
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NATGateway2
+#Subnet Associations
+  PublicSubnet1RouteTableAssociation:
+    Type: 'AWS::EC2::SubnetRouteTableAssociation'
+    Properties:
+      SubnetId: !Ref PublicSubnet1
+      RouteTableId: !Ref PublicRouteTable
+
+  PublicSubnet2RouteTableAssociation:
+    Type: 'AWS::EC2::SubnetRouteTableAssociation'
+    Properties:
+      SubnetId: !Ref PublicSubnet2
+      RouteTableId: !Ref PublicRouteTable
+
+  AppSubnet1RouteTableAssociation:
+    Type: 'AWS::EC2::SubnetRouteTableAssociation'
+    Properties:
+      SubnetId: !Ref AppSubnet1
+      RouteTableId: !Ref PrivateRouteTableAZ1
+
+  AppSubnet2RouteTableAssociation:
+    Type: 'AWS::EC2::SubnetRouteTableAssociation'
+    Properties:
+      SubnetId: !Ref AppSubnet2
+      RouteTableId: !Ref PrivateRouteTableAZ2
+
+  DatabaseSubnet1RouteTableAssociation:
+    Type: 'AWS::EC2::SubnetRouteTableAssociation'
+    Properties:
+      SubnetId: !Ref DatabaseSubnet1
+      RouteTableId: !Ref PrivateRouteTableAZ1
+
+  DatabaseSubnet2RouteTableAssociation:
+    Type: 'AWS::EC2::SubnetRouteTableAssociation'
+    Properties:
+      SubnetId: !Ref DatabaseSubnet2
+      RouteTableId: !Ref PrivateRouteTableAZ2
+
+###########
+# Security Groups
+###########
+  # Tasks 2–5: security boundaries for each tier.
+  ALBSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: HTTP from the lab participant
+      VpcId: !Ref LabVPC
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: !Ref AllowedHttpCidr}
+  WebTierSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: HTTP from the ALB
+      VpcId: !Ref LabVPC
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, SourceSecurityGroupId: !Ref ALBSecurityGroup}
+  RDSSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: MySQL from the WordPress instances
+      VpcId: !Ref LabVPC
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 3306, ToPort: 3306, SourceSecurityGroupId: !Ref WebTierSecurityGroup}
+  EFSSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: NFS from the WordPress instances
+      VpcId: !Ref LabVPC
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 2049, ToPort: 2049, SourceSecurityGroupId: !Ref WebTierSecurityGroup}
+
+  DatabaseSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Description: Aurora master credential for the WordPress lab. No automatic rotation.
+      GenerateSecretString:
+        SecretStringTemplate: '{"username":"dbadmin"}'
+        GenerateStringKey: password
+        PasswordLength: 32
+        ExcludePunctuation: true
+  WordPressSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Description: Initial WordPress administrator credential.
+      GenerateSecretString:
+        SecretStringTemplate: !Sub '{"username":"${WordPressAdminUsername}"}'
+        GenerateStringKey: password
+        PasswordLength: 32
+        ExcludePunctuation: true
+  AuroraSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Database subnets in both Availability Zones
+      SubnetIds: [!Ref DatabaseSubnet1, !Ref DatabaseSubnet2]
+  AuroraCluster:
+    Type: AWS::RDS::DBCluster
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      Engine: aurora-mysql
+      EngineVersion: !If [SpecifyAuroraVersion, !Ref AuroraEngineVersion, !Ref 'AWS::NoValue']
+      DatabaseName: WPDatabase
+      MasterUsername: dbadmin
+      MasterUserPassword: !Sub '{{resolve:secretsmanager:${DatabaseSecret}:SecretString:password}}'
+      Port: 3306
+      DBSubnetGroupName: !Ref AuroraSubnetGroup
+      VpcSecurityGroupIds: [!Ref RDSSecurityGroup]
+      StorageEncrypted: true
+      BackupRetentionPeriod: 1
+      DeletionProtection: false
+      CopyTagsToSnapshot: true
+      Tags: [{Key: Name, Value: MyDBCluster}]
+  AuroraWriter:
+    Type: AWS::RDS::DBInstance
+    Properties:
+      Engine: aurora-mysql
+      DBClusterIdentifier: !Ref AuroraCluster
+      DBInstanceClass: !Ref DatabaseInstanceClass
+      AvailabilityZone: !GetAtt DatabaseSubnet1.AvailabilityZone
+      PubliclyAccessible: false
+      MonitoringInterval: 0
+      AutoMinorVersionUpgrade: false
+      PromotionTier: 0
+  AuroraReader:
+    Type: AWS::RDS::DBInstance
+    DependsOn: AuroraWriter
+    Properties:
+      Engine: aurora-mysql
+      DBClusterIdentifier: !Ref AuroraCluster
+      DBInstanceClass: !Ref DatabaseInstanceClass
+      AvailabilityZone: !GetAtt DatabaseSubnet2.AvailabilityZone
+      PubliclyAccessible: false
+      MonitoringInterval: 0
+      AutoMinorVersionUpgrade: false
+      PromotionTier: 1
+
+  WordPressEFS:
+    Type: AWS::EFS::FileSystem
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Retain
+    Properties:
+      Encrypted: !If [UseEFSEncryption, true, false]
+      PerformanceMode: generalPurpose
+      ThroughputMode: bursting
+      BackupPolicy: {Status: DISABLED}
+      FileSystemTags: [{Key: Name, Value: myWPEFS}]
+  EFSMount1:
+    Type: AWS::EFS::MountTarget
+    Properties:
+      FileSystemId: !Ref WordPressEFS
+      SubnetId: !Ref AppSubnet1
+      SecurityGroups: [!Ref EFSSecurityGroup]
+  EFSMount2:
+    Type: AWS::EFS::MountTarget
+    Properties:
+      FileSystemId: !Ref WordPressEFS
+      SubnetId: !Ref AppSubnet2
+      SecurityGroups: [!Ref EFSSecurityGroup]
+
+  WordPressALB:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    DependsOn: [PublicRoute, PublicSubnet1RouteTableAssociation, PublicSubnet2RouteTableAssociation]
+    Properties:
+      Type: application
+      Scheme: internet-facing
+      Subnets: [!Ref PublicSubnet1, !Ref PublicSubnet2]
+      SecurityGroups: [!Ref ALBSecurityGroup]
+      Tags: [{Key: Name, Value: myWPAppALB}]
+  WordPressTargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      VpcId: !Ref LabVPC
+      Protocol: HTTP
+      Port: 80
+      TargetType: instance
+      HealthCheckPath: /wp-login.php
+      HealthCheckIntervalSeconds: 60
+      HealthCheckTimeoutSeconds: 50
+      HealthyThresholdCount: 2
+      UnhealthyThresholdCount: 10
+      Matcher: {HttpCode: '200'}
+      Tags: [{Key: Name, Value: myWPTargetGroup}]
+  HTTPListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref WordPressALB
+      Protocol: HTTP
+      Port: 80
+      DefaultActions:
+        - Type: forward
+          TargetGroupArn: !Ref WordPressTargetGroup
+
+  WebRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ec2.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+        - PolicyName: LabBootstrap
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: [!Ref DatabaseSecret, !Ref WordPressSecret]
+              - Effect: Allow
+                Action: cloudformation:SignalResource
+                Resource: !Ref AWS::StackId
+  WebInstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref WebRole]
+  WordPressLaunchTemplate:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        ImageId: !Ref LatestAL2023AmiId
+        InstanceType: !Ref WebInstanceType
+        IamInstanceProfile:
+          Arn: !GetAtt WebInstanceProfile.Arn
+        SecurityGroupIds: [!Ref WebTierSecurityGroup]
+        MetadataOptions:
+          HttpEndpoint: enabled
+          HttpTokens: required
+        Monitoring: {Enabled: true}
+        UserData:
+          Fn::Base64: !Sub |
+            #!/bin/bash
+            set -euo pipefail
+            umask 022
+            export AWS_DEFAULT_REGION='${AWS::Region}'
+            export AWS_RETRY_MODE=standard AWS_MAX_ATTEMPTS=8
+
+            retry() {
+              local attempts=$1 delay=$2
+              shift 2
+              local n
+              for ((n=1; n<=attempts; n++)); do
+                if "$@"; then return 0; fi
+                if ((n < attempts)); then sleep "$delay"; fi
+              done
+              return 1
+            }
+
+            metadata=http://169.254.169.254/latest
+            token=$(retry 5 2 curl -fsS -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 300' "$metadata/api/token")
+            instance_id=$(retry 5 2 curl -fsS -H "X-aws-ec2-metadata-token: $token" "$metadata/meta-data/instance-id")
+            signal_stack() {
+              local result=$?
+              trap - EXIT
+              local status=FAILURE
+              if ((result == 0)); then status=SUCCESS; fi
+              retry 8 10 aws cloudformation signal-resource --stack-name '${AWS::StackId}' \
+                --logical-resource-id WordPressASG --unique-id "$instance_id" --status "$status" || true
+              exit "$result"
+            }
+            trap signal_stack EXIT
+
+            retry 3 10 dnf install -y httpd php8.3 php8.3-cli php8.3-fpm php8.3-mysqlnd \
+              php8.3-gd php8.3-mbstring php8.3-xml php8.3-opcache mariadb105 amazon-efs-utils
+            systemctl enable --now amazon-ssm-agent
+
+            shared=/var/www/wordpress
+            site="$shared/site"
+            mkdir -p "$shared"
+            printf '%s\n' '${WordPressEFS}:/ /var/www/wordpress efs _netdev,tls,noresvport 0 0' >> /etc/fstab
+            retry 18 10 mount "$shared"
+            mountpoint -q "$shared"
+
+            cat > /etc/httpd/conf.d/capstone-wordpress.conf <<'APACHE'
+            ServerName localhost
+            DocumentRoot /var/www/wordpress/site
+            <Directory /var/www/wordpress/site>
+              Options -Indexes +FollowSymLinks
+              AllowOverride FileInfo
+              Require all granted
+            </Directory>
+            APACHE
+            mkdir -p /etc/systemd/system/httpd.service.d
+            cat > /etc/systemd/system/httpd.service.d/efs.conf <<'UNIT'
+            [Unit]
+            RequiresMountsFor=/var/www/wordpress
+            UNIT
+            systemctl daemon-reload
+            if command -v getenforce >/dev/null && [ "$(getenforce)" = Enforcing ]; then
+              setsebool -P httpd_use_nfs on
+              setsebool -P httpd_can_network_connect_db on
+            fi
+
+            # EFS locks are shared by both EC2 instances. Only one can install WordPress.
+            (
+              flock -x -w 720 9
+              if [ ! -f "$shared/.wordpress-ready" ]; then
+                work=$(mktemp -d)
+                trap 'rm -rf "$work"' EXIT
+                retry 5 5 curl -fsSL --max-time 120 https://wordpress.org/latest.tar.gz -o "$work/wordpress.tar.gz"
+                retry 5 5 curl -fsSL --max-time 120 https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar -o "$work/wp-cli.phar"
+                tar --no-same-owner -xzf "$work/wordpress.tar.gz" -C "$work"
+                mkdir -p "$site"
+                cp -a "$work/wordpress/." "$site/"
+
+                get_password() {
+                  retry 8 5 aws secretsmanager get-secret-value --secret-id "$1" --query SecretString --output text |
+                    python3 -c 'import json,sys; print(json.load(sys.stdin)["password"])'
+                }
+                db_password=$(get_password '${DatabaseSecret}')
+                wp_password=$(get_password '${WordPressSecret}')
+                wp() { php "$work/wp-cli.phar" --path="$site" --allow-root "$@"; }
+
+                # Keep one config and set of salts on EFS, even if a failed install is retried.
+                if [ ! -f "$site/wp-config.php" ]; then
+                  wp config create --dbname=WPDatabase --dbuser=dbadmin --dbpass="$db_password" \
+                    --dbhost='${AuroraCluster.Endpoint.Address}' --skip-check
+                fi
+                chown root:apache "$site/wp-config.php"
+                chmod 640 "$site/wp-config.php"
+                retry 20 10 wp db query 'SELECT 1' --skip-column-names >/dev/null
+                if ! wp core is-installed; then
+                  wp core install --url='http://${WordPressALB.DNSName}' --title='WordPress on AWS' \
+                    --admin_user='${WordPressAdminUsername}' --admin_email='${WordPressAdminEmail}' \
+                    --admin_password="$wp_password" --skip-email
+                fi
+                unset db_password wp_password
+                install -d -o apache -g apache -m 755 "$site/wp-content/uploads"
+                touch "$shared/.wordpress-ready"
+              fi
+            ) 9>"$shared/.wordpress-install.lock"
+
+            httpd -t
+            systemctl enable --now php-fpm httpd
+            check_wordpress_login() {
+              local page
+              page=$(curl -fsS --max-time 10 -H 'Host: ${WordPressALB.DNSName}' http://127.0.0.1/wp-login.php) || return 1
+              grep -Fq 'id="loginform"' <<< "$page"
+            }
+            retry 12 5 check_wordpress_login
+
+  # Task 6: wait for both private instances to finish bootstrapping the site.
+  WordPressASG:
+    Type: AWS::AutoScaling::AutoScalingGroup
+    DependsOn:
+      - AuroraReader
+      - EFSMount1
+      - EFSMount2
+      - HTTPListener
+      - PrivateRouteAZ1
+      - PrivateRouteAZ2
+      - AppSubnet1RouteTableAssociation
+      - AppSubnet2RouteTableAssociation
+    CreationPolicy:
+      ResourceSignal: {Count: 2, Timeout: PT30M}
+    UpdatePolicy:
+      AutoScalingRollingUpdate:
+        MaxBatchSize: 1
+        MinInstancesInService: 1
+        PauseTime: PT30M
+        WaitOnResourceSignals: true
+    Properties:
+      VPCZoneIdentifier: [!Ref AppSubnet1, !Ref AppSubnet2]
+      LaunchTemplate:
+        LaunchTemplateId: !Ref WordPressLaunchTemplate
+        Version: !GetAtt WordPressLaunchTemplate.LatestVersionNumber
+      TargetGroupARNs: [!Ref WordPressTargetGroup]
+      HealthCheckType: ELB
+      HealthCheckGracePeriod: 600
+      DefaultInstanceWarmup: 300
+      MinSize: '2'
+      MaxSize: '4'
+      MetricsCollection:
+        - Granularity: 1Minute
+      Tags:
+        - {Key: Name, Value: WP-App, PropagateAtLaunch: true}
+  WordPressCPUScaling:
+    Type: AWS::AutoScaling::ScalingPolicy
+    Properties:
+      AutoScalingGroupName: !Ref WordPressASG
+      PolicyType: TargetTrackingScaling
+      TargetTrackingConfiguration:
+        PredefinedMetricSpecification:
+          PredefinedMetricType: ASGAverageCPUUtilization
+        TargetValue: !Ref CpuTargetPercent
+
+Outputs:
+  WordPressLoginURL:
+    Value: !Sub http://${WordPressALB.DNSName}/wp-login.php
+  WordPressAdminSecretArn:
+    Description: Retrieve the generated WordPress administrator password from this secret.
+    Value: !Ref WordPressSecret
+  TargetGroupArn:
+    Value: !Ref WordPressTargetGroup
+  AutoScalingGroupName:
+    Value: !Ref WordPressASG
+  AuroraClusterIdentifier:
+    Value: !Ref AuroraCluster
+  AuroraWriterEndpoint:
+    Value: !GetAtt AuroraCluster.Endpoint.Address
+  AuroraReaderEndpoint:
+    Value: !GetAtt AuroraCluster.ReadEndpoint.Address
+  EFSFileSystemId:
+    Value: !Ref WordPressEFS
+  VpcId:
+    Value: !Ref LabVPC
