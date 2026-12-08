@@ -1,0 +1,284 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Architecting on AWS Lab 2 - single-AZ public and private web servers with Session Manager.
+
+Parameters:
+  AvailabilityZone:
+    Type: AWS::EC2::AvailabilityZone::Name
+    Description: Select one standard Availability Zone for both subnets.
+  VpcCidr:
+    Type: String
+    Default: 10.0.0.0/16
+    Description: IPv4 CIDR containing both subnet ranges.
+  PublicSubnetCidr:
+    Type: String
+    Default: 10.0.0.0/24
+    Description: Public subnet IPv4 range within the VPC.
+  PrivateSubnetCidr:
+    Type: String
+    Default: 10.0.2.0/23
+    Description: Private subnet IPv4 range within the VPC, disjoint from the public subnet.
+  InstanceType:
+    Type: String
+    Default: t3.micro
+    AllowedValues: [t3.micro, t3.small, t3.medium]
+  AmiParameter:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+    Description: Regional SSM parameter for the standard Amazon Linux 2023 x86_64 AMI.
+  PublicHttpCidr:
+    Type: String
+    Default: 0.0.0.0/0
+    Description: Client IPv4 range allowed to open the public web page. Use your public IPv4/32 for individual access.
+  EnablePrivatePing:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: Enable the optional ICMP echo exercise from the public instance.
+Conditions:
+  AllowPrivatePing: !Equals [!Ref EnablePrivatePing, 'true']
+
+Resources:
+  LabVpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: !Ref VpcCidr
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags: [{Key: Name, Value: Lab VPC}]
+  PublicSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref LabVpc
+      AvailabilityZone: !Ref AvailabilityZone
+      CidrBlock: !Ref PublicSubnetCidr
+      MapPublicIpOnLaunch: true
+      Tags: [{Key: Name, Value: Public Subnet}]
+  PrivateSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref LabVpc
+      AvailabilityZone: !Ref AvailabilityZone
+      CidrBlock: !Ref PrivateSubnetCidr
+      MapPublicIpOnLaunch: false
+      Tags: [{Key: Name, Value: Private Subnet}]
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags: [{Key: Name, Value: Lab IGW}]
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      InternetGatewayId: !Ref InternetGateway
+      VpcId: !Ref LabVpc
+  PublicTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref LabVpc
+      Tags: [{Key: Name, Value: Public Route Table}]
+  PublicAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicSubnet
+      RouteTableId: !Ref PublicTable
+  PublicRoute:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Properties:
+      DestinationCidrBlock: 0.0.0.0/0
+      RouteTableId: !Ref PublicTable
+      GatewayId: !Ref InternetGateway
+  NatAddress:
+    Type: AWS::EC2::EIP
+    DependsOn: GatewayAttachment
+    Properties:
+      Domain: vpc
+  NatGateway:
+    Type: AWS::EC2::NatGateway
+    DependsOn: [PublicRoute, PublicAssociation]
+    Properties:
+      ConnectivityType: public
+      SubnetId: !Ref PublicSubnet
+      AllocationId: !GetAtt NatAddress.AllocationId
+      Tags: [{Key: Name, Value: Lab NGW}]
+  PrivateTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref LabVpc
+      Tags: [{Key: Name, Value: Private Route Table}]
+  PrivateAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PrivateSubnet
+      RouteTableId: !Ref PrivateTable
+  PrivateRoute:
+    Type: AWS::EC2::Route
+    Properties:
+      RouteTableId: !Ref PrivateTable
+      DestinationCidrBlock: 0.0.0.0/0
+      NatGatewayId: !Ref NatGateway
+  PublicGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Public HTTP clients
+      VpcId: !Ref LabVpc
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          CidrIp: !Ref PublicHttpCidr
+      Tags: [{Key: Name, Value: Public SG}]
+  PrivateGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: HTTP from the public web server
+      VpcId: !Ref LabVpc
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 80
+          ToPort: 80
+          SourceSecurityGroupId: !Ref PublicGroup
+      Tags: [{Key: Name, Value: Private SG}]
+  PrivatePing:
+    Type: AWS::EC2::SecurityGroupIngress
+    Condition: AllowPrivatePing
+    Properties:
+      GroupId: !Ref PrivateGroup
+      SourceSecurityGroupId: !Ref PublicGroup
+      IpProtocol: icmp
+      FromPort: 8
+      ToPort: 0
+  InstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ec2.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+        - PolicyName: SignalThisStack
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: cloudformation:SignalResource
+                Resource: !Ref AWS::StackId
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref InstanceRole]
+
+  # Both instances share an AMI, instance profile and bootstrap procedure.
+  WebLaunchTemplate:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        ImageId: !Ref AmiParameter
+        InstanceType: !Ref InstanceType
+        IamInstanceProfile:
+          Arn: !GetAtt InstanceProfile.Arn
+        MetadataOptions:
+          HttpEndpoint: enabled
+          HttpTokens: required
+          InstanceMetadataTags: enabled
+        UserData:
+          Fn::Base64: !Sub |
+            #!/bin/bash
+            set -euo pipefail
+            umask 022
+            metadata=http://169.254.169.254/latest
+            token=$(curl -fsS --retry 5 -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 3600' "$metadata/api/token")
+            meta() {
+              curl -fsS --retry 5 --retry-all-errors -H "X-aws-ec2-metadata-token: $token" "$metadata/meta-data/$1"
+            }
+            instance=$(meta instance-id)
+            resource=$(meta tags/instance/LabNode)
+            signal_stack() {
+              result=$?
+              trap - EXIT
+              status=FAILURE
+              if [ "$result" -eq 0 ]; then status=SUCCESS; fi
+              for attempt in 1 2 3 4 5; do
+                if aws cloudformation signal-resource --region '${AWS::Region}' --stack-name '${AWS::StackId}' --logical-resource-id "$resource" --unique-id "$instance" --status "$status"; then exit "$result"; fi
+                sleep 5
+              done
+              exit 1
+            }
+            trap signal_stack EXIT
+
+            dnf install -y httpd php8.3 php8.3-cli php8.3-fpm php8.3-common
+            php -r 'exit(function_exists("curl_init") ? 0 : 1);'
+            zipfile=/var/tmp/arch-lab2-instanceData.zip
+            curl -fsSL --retry 5 --retry-all-errors -o "$zipfile" 'https://us-west-2-tcprod.s3.amazonaws.com/courses/ILT-TF-200-ARCHIT/v7.12.9.prod-182cbcce/lab-2-VPC/scripts/instanceData.zip'
+            echo "8906928e2f7e27005d13b8c029a6678736f16a3725a1ef3edc23c5b09c6b2351  $zipfile" | sha256sum -c -
+            # Publish the exercise landing page and its static assets only.
+            python3 - "$zipfile" <<'PY'
+            import sys
+            from zipfile import ZipFile
+            with ZipFile(sys.argv[1]) as archive:
+                archive.extract("index.php", "/var/www/html")
+                for name in archive.namelist():
+                    if name.startswith(("css/", "images/")):
+                        archive.extract(name, "/var/www/html")
+            PY
+            restorecon -R /var/www/html
+            # PHP-FPM serves index.php, which reads the instance ID and AZ over IMDSv2.
+            if [ "$(getenforce)" = Enforcing ]; then setsebool -P httpd_can_network_connect on; fi
+            systemctl enable --now php-fpm httpd amazon-ssm-agent
+            zone=$(meta placement/availability-zone)
+            page=$(curl --retry 8 --retry-all-errors -fsS http://127.0.0.1/index.php)
+            grep -Fq "$instance" <<< "$page"
+            grep -Fq "$zone" <<< "$page"
+
+  PublicInstance:
+    Type: AWS::EC2::Instance
+    DependsOn: [PublicAssociation, PublicRoute]
+    CreationPolicy:
+      ResourceSignal: {Count: 1, Timeout: PT20M}
+    Properties:
+      LaunchTemplate:
+        LaunchTemplateId: !Ref WebLaunchTemplate
+        Version: !GetAtt WebLaunchTemplate.LatestVersionNumber
+      SubnetId: !Ref PublicSubnet
+      SecurityGroupIds: [!Ref PublicGroup]
+      Tags:
+        - {Key: Name, Value: Public Instance}
+        - {Key: LabNode, Value: PublicInstance}
+  PrivateInstance:
+    Type: AWS::EC2::Instance
+    DependsOn: [PrivateAssociation, PrivateRoute]
+    CreationPolicy:
+      ResourceSignal: {Count: 1, Timeout: PT20M}
+    Properties:
+      LaunchTemplate:
+        LaunchTemplateId: !Ref WebLaunchTemplate
+        Version: !GetAtt WebLaunchTemplate.LatestVersionNumber
+      SubnetId: !Ref PrivateSubnet
+      SecurityGroupIds: [!Ref PrivateGroup]
+      Tags:
+        - {Key: Name, Value: Private Instance}
+        - {Key: LabNode, Value: PrivateInstance}
+
+Outputs:
+  PublicWebUrl:
+    Description: Open this HTTP URL in your browser.
+    Value: !Sub http://${PublicInstance.PublicDnsName}/
+  PublicInstanceId:
+    Description: Session Manager target for the public subnet.
+    Value: !Ref PublicInstance
+  PrivateInstanceId:
+    Description: Session Manager target for the private subnet.
+    Value: !Ref PrivateInstance
+  PrivateHttpTest:
+    Description: Run inside the Session Manager shell on Public Instance.
+    Value: !Sub curl -fsS http://${PrivateInstance.PrivateIp}/
+  PrivateIp:
+    Value: !GetAtt PrivateInstance.PrivateIp
+  NatPublicIp:
+    Description: Public egress address used by Private Instance.
+    Value: !Ref NatAddress
+  VpcId:
+    Value: !Ref LabVpc
