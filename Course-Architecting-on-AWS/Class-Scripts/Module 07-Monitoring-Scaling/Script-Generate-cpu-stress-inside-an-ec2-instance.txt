@@ -1,0 +1,22 @@
+
+-----------------------------------------------
+Comandos 1: Instalar aplicacionn para generar stress en instancias de ec2 (Ami linux 2)
+-----------------------------------------------
+sudo yum install stress -y
+
+-----------------------------------------------
+Anexo 2:  Launch the stress test in the background 
+  (for 900 seconds in that example)
+------------------------------------------------------
+sudo yum install stress -y
+sudo stress --cpu 8 --timeout 1600 &
+
+-----------------------------------------------
+Anexo 3:  Check the stress test processes with the top command
+-------------------------------------------------------
+top
+
+-----------------------------------------------
+Anexo 4:  Manually stop the stress test (if needed)
+------------------------------------------------------
+sudo killall stress

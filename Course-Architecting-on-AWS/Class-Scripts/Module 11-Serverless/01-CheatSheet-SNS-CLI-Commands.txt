@@ -1,0 +1,93 @@
+Amazon SNS | Guía rápida de AWS CLI v2
+12 comandos de uso habitual · Ejemplos para Bash / AWS CloudShell
+Región de ejemplo: us-east-1. Sustituye los datos ficticios por los de tu entorno.
+Los ejemplos se consultan por separado y requieren permisos sobre los recursos indicados.
+
+Usa un tema estándar. Sustituye el correo ficticio por un buzón de pruebas y confirma la suscripción desde el mensaje recibido.
+
+--------------------------------------------------------------------
+01. Crear un tema
+Descr: Crea el tema estándar demo-alertas y devuelve su ARN.
+--------------------------------------------------------------------
+
+aws sns create-topic --name demo-alertas --region us-east-1
+
+--------------------------------------------------------------------
+02. Listar temas
+Descr: Muestra los ARN de los temas disponibles en la región.
+--------------------------------------------------------------------
+
+aws sns list-topics --query 'Topics[].TopicArn' --region us-east-1
+
+--------------------------------------------------------------------
+03. Consultar el tema
+Descr: Recupera sus atributos, incluida la política de acceso.
+--------------------------------------------------------------------
+
+aws sns get-topic-attributes --topic-arn arn:aws:sns:us-east-1:123456789012:demo-alertas --region us-east-1
+
+--------------------------------------------------------------------
+04. Cambiar el nombre visible
+Descr: Actualiza el atributo DisplayName del tema.
+--------------------------------------------------------------------
+
+aws sns set-topic-attributes --topic-arn arn:aws:sns:us-east-1:123456789012:demo-alertas --attribute-name DisplayName --attribute-value AlertasAula --region us-east-1
+
+--------------------------------------------------------------------
+05. Suscribir un correo
+Descr: Envía al destinatario una solicitud para confirmar la suscripción.
+--------------------------------------------------------------------
+
+aws sns subscribe --topic-arn arn:aws:sns:us-east-1:123456789012:demo-alertas --protocol email --notification-endpoint alumno@example.com --region us-east-1
+
+--------------------------------------------------------------------
+06. Listar suscripciones del tema
+Descr: Muestra protocolo, destino y ARN de cada suscripción de este tema.
+--------------------------------------------------------------------
+
+aws sns list-subscriptions-by-topic --topic-arn arn:aws:sns:us-east-1:123456789012:demo-alertas --region us-east-1
+
+--------------------------------------------------------------------
+07. Consultar una suscripción
+Descr: Lee los atributos de una suscripción confirmada mediante su ARN completo.
+--------------------------------------------------------------------
+
+aws sns get-subscription-attributes --subscription-arn arn:aws:sns:us-east-1:123456789012:demo-alertas:11111111-2222-4333-8444-555555555555 --region us-east-1
+
+--------------------------------------------------------------------
+08. Publicar una alerta
+Descr: Envía una notificación a los suscriptores confirmados que cumplan los filtros.
+--------------------------------------------------------------------
+
+aws sns publish --topic-arn arn:aws:sns:us-east-1:123456789012:demo-alertas --subject 'Alerta de prueba' --message 'Pedido P-1001 listo' --region us-east-1
+
+--------------------------------------------------------------------
+09. Etiquetar el tema
+Descr: Asigna una etiqueta para identificar el entorno.
+--------------------------------------------------------------------
+
+aws sns tag-resource --resource-arn arn:aws:sns:us-east-1:123456789012:demo-alertas --tags Key=Entorno,Value=Aula --region us-east-1
+
+--------------------------------------------------------------------
+10. Consultar etiquetas
+Descr: Lista las etiquetas asociadas al tema.
+--------------------------------------------------------------------
+
+aws sns list-tags-for-resource --resource-arn arn:aws:sns:us-east-1:123456789012:demo-alertas --region us-east-1
+
+--------------------------------------------------------------------
+11. Cancelar una suscripción
+Descr: Retira el destino indicado de la distribución del tema.
+--------------------------------------------------------------------
+
+aws sns unsubscribe --subscription-arn arn:aws:sns:us-east-1:123456789012:demo-alertas:11111111-2222-4333-8444-555555555555 --region us-east-1
+
+--------------------------------------------------------------------
+12. Eliminar el tema
+Descr: Elimina el tema y sus suscripciones.
+--------------------------------------------------------------------
+
+aws sns delete-topic --topic-arn arn:aws:sns:us-east-1:123456789012:demo-alertas --region us-east-1
+
+Referencia oficial de AWS CLI v2
+https://docs.aws.amazon.com/cli/latest/reference/sns/index.html

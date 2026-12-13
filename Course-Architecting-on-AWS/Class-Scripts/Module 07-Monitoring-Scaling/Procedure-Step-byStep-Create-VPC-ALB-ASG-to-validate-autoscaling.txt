@@ -1,0 +1,345 @@
+----------------------------------------------------------------
+--**************************************************************
+
+--  Procedimiento - Crear VPC en alta disponibilidad - Paso a Paso
+
+
+----------------------------------------------------------------
+--**************************************************************
+
+--------------------------------------------------------------
+Paso 1: Crear una VPC con cidr 172.16.100.0/24:
+
+        Si el rango estuviera ocupado en su cienta, 
+		deberá usar otro que esté libre
+
+-------------------------------------------------------------
+	
+	Nombre: "VPC-HA"
+	Rango CIDR  172.16.100.0/24
+	Zonas de disponibilidad: 2 
+	Subnets Publica: 2
+	Subnets Privada: 0
+	Nat Gateways   : 0
+	VPC Endpoints  : 0
+
+--------------------------------------------------------------	
+Paso 2:	Crear Gupo de seguridad "xxxx-web-HA-sg"
+--------------------------------------------------------------	
+
+	Name         : "xxxx-web-HA-sg"
+	Description  : "xxxx-web-HA-sg"
+	VPC          : "VPC-HA"
+	
+	Inbound Rules: 
+				  > Add rules:
+					> Type      : SSH
+					> Protocol  : TCP
+					> Port      : 22
+					> Source	: Anywhere ipv4
+					
+				> Add rules:
+					> Type      : HTTP
+					> Protocol  : TCP
+					> Port      : 80
+					> Source	: Anywhere ipv4
+					
+				> Add rules:
+					> Type      : All icmp ipv4
+					> Protocol  : ICMP
+					> Port      : all
+					> Source	: Anywhere ipv4
+
+--------------------------------------------------------------	
+Paso 3:	Crear Gupo de seguridad "xxxx-ALB-sg"
+--------------------------------------------------------------	
+
+	Name         : "xxxx-ALB-sg"
+	Description  : "xxxx-ALB-sg"
+	VPC          : "VPC-HA"
+	
+	Inbound Rules: 				
+				> Add rules:
+					> Type      : HTTP
+					> Protocol  : TCP
+					> Port      : 80
+					> Source	: Anywhere ipv4
+					
+				> Add rules:
+					> Type      : All icmp ipv4
+					> Protocol  : ICMP
+					> Port      : all
+					> Source	: Anywhere ipv4
+
+--------------------------------------------------------------	
+Paso 4:	Lanzar una instancia ec2 en la subnet publica "1a"
+--------------------------------------------------------------	
+	Name "webserver-1a"
+	AMI "Amazon Linux  2023 AMI" (ES LA POR DEFECTO)
+	Key Pair : Proceder sin clave
+	
+	VPC: "VPC-HA"
+	Ip pública: Habilitado
+	Subnet: "Publica"
+	
+	Zona de disponibilidad: "xx-xxxx-1a"
+	Grupo de seguridad: "xxxx-web-HA-sg"
+	
+	IAM instance profile "LabInstanceProfile" (por defecto)
+	
+
+con Userdata:
+--------------------------------------------------------------
+	
+#!/bin/bash
+# To connect to your EC2 instance and install the Apache web server with PHP
+yum update -y
+yum install -y httpd php8.1
+systemctl enable httpd.service
+systemctl start httpd
+cd /var/www/html
+wget  https://us-west-2-tcprod.s3.amazonaws.com/courses/ILT-TF-200-ARCHIT/v7.6.1.prod-4353643b/lab-2-VPC/scripts/instanceData.zip
+unzip instanceData.zip
+	
+--------------------------------------------------------------	
+Paso 5:	Lanzar una instancia ec2 en la subnet publica "1b"
+--------------------------------------------------------------	
+	Name "webserver-1b"
+	AMI "Amazon Linux  2023 AMI" (ES LA POR DEFECTO)
+	Instance Type: Predeterminados
+	
+	Key Pair : Proceder sin clave
+	VPC: "VPC-HA"
+	
+	Ip pública: Habilitado
+	Subnet: "Publica"
+	
+	Zona de disponibilidad: "xx-xxxx-1b"
+	Grupo de seguridad: "xxxx-web-HA-sg"
+	IAM instance profile "LabInstanceProfile" (por defecto)
+
+con Userdata:
+------------------------------------------------------------
+	
+#!/bin/bash
+# To connect to your EC2 instance and install the Apache web server with PHP
+yum update -y
+yum install -y httpd php8.1
+systemctl enable httpd.service
+systemctl start httpd
+cd /var/www/html
+wget  https://us-west-2-tcprod.s3.amazonaws.com/courses/ILT-TF-200-ARCHIT/v7.6.1.prod-4353643b/lab-2-VPC/scripts/instanceData.zip
+unzip instanceData.zip
+	
+	
+--------------------------------------------------------------	
+Paso 6:	Crear Application Load Balancer (ALB)
+--------------------------------------------------------------	
+Ir a: EC2 >  Load balancers > Compare and select load balancer type
+
+		  > Application Load Balancer
+		  > Create
+		  > Load balancer name: > "xxxx-alb"
+		  > Network mapping:
+		  > VPC: > VPC-HA-vpc
+				> us-east-1a (use1-az4)
+				> us-east-1b (use1-az6)
+				
+		Security groups > "xxxx-ALB-sg"
+		
+		Listeners and routing 
+			> Create target group  
+			> Specify group details
+			> Choose a target type: Instances
+			> Target group name "XXXXX-Target-group"
+			> VPC : HA-vpc
+			
+			> Advanced health check settings
+			> Healthy threshold: 2
+			> Next
+			
+		Register targets: 
+				> (seleccionar las instancias listadas) 
+				> clic en "Include as pending below"
+				> Create target group
+				(Volver a la ventana abieerta de create Application Load Balancer  )
+				
+				> Listeners and routing:
+				> Default action (actualizar)
+				> seleccionar "Tetris-Targer-group"
+				> Create load Balancer
+				
+		Ir a: EC2 > Load balancers > "Tetris-alb" > Details
+					> Copiar anotepad "DNS name" (Tetris-alb-450137463.us-east-1.elb.amazonaws.com)
+	
+	
+--------------------------------------------------------------	
+Paso 7:	Monitorizar estados de Target group
+--------------------------------------------------------------	
+
+ ir a:     > EC2  > Load balancers
+	 (Esperar a que el ALB llegue a estado Healthlty)
+
+ir a: > EC2 > Target groups	> Registered targets 
+(Esperar a que las instancias lleguen a estado Healthlty)
+
+
+--------------------------------------------------------------	
+Paso 8:	Probar dns de load balancer en el navegador 
+--------------------------------------------------------------	
+
+Pegar  la url del ALB en el navegador y validar 
+ correcta conexión a la aplicación
+ 
+ ej (Tetris-alb-450137463.us-east-1.elb.amazonaws.com)
+
+--------------------------------------------------------------	
+Paso 9: Detener la instancia  "1a" (Stopped) 
+--------------------------------------------------------------
+
+ir a: > EC2 > 
+       > Detener la instancia  "1a" Estado (Stopped) 
+	   
+	   > Observar qué pasa al actualizar el navegador con 
+	     la dns del balanceador de carga 
+		 Validar si el tráfico se redirecciona al otro servidor activo
+
+
+--------------------------------------------------------------	
+Paso 10:	Validar el estado de la instancia en "Target Groups"
+--------------------------------------------------------------	
+ir a: EC2 > Target groups
+   > Validar el estado en que queda la instancia parada
+
+ 
+--------------------------------------------------------------	
+Paso 11: Reiniciar la instancia  "1a" (Available) 
+--------------------------------------------------------------
+
+ir a: > EC2 > 
+       > reiniciar la instancia  "1a" 
+	   
+	   > Observar qué pasa al actualizar el navegador con 
+	     la dns del balanceador de carga 
+		 Validar si el tráfico se redirecciona otra vez a "1a"
+ 
+ 
+--------------------------------------------------------------	
+Paso 12:	Validar el estado de la instancia en "Target Groups"
+--------------------------------------------------------------	
+ir a: EC2 > Target groups
+   > Validar el estado en que queda la instancia
+ 
+
+--------------------------------------------------------------	
+
+--------------------------------------------------------------
+
+
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+	
+--------------------------------------------------------------	
+Paso 5: conectarse por session Manager a la instancia pública "Origen"
+        y comprobar si hay conctividad con la instancia "Destino":
+--------------------------------------------------------------
+   
+     [ ping ip-privada-instancia-destino ]
+	   ping 192.168.6.40
+	   
+	   (si no hay conectividad seguimos al paso sig.)
+
+
+--------------------------------------------------------------	
+Paso 8: Crear conexión de peering 
+--------------------------------------------------------------
+
+Ir a: VPC > Peering Connection > Create peering connection 
+
+		> Name: "Origen-Destino-Peering"
+		
+		> VPC ID: "Origen-VPC"
+
+		> Select another VPC:
+				> VPC ID: "Destino-VPC"			
+				> Clic en: Create peering connection
+								
+-------------------------------------------------------------	
+Paso 9: Validar conexión de peering 
+--------------------------------------------------------------
+
+Ir a: VPC > Peering Connection > "Origen-Destino-Peering"
+
+			>clic botón "Acciones" >  "Accept request"
+
+--------------------------------------------------------------	
+Paso 10: Agregar ruta en RT Origen 
+--------------------------------------------------------------
+
+Ir a: VPC: > clic en: "VPC-Origen" 
+			> ve a la solapa de "Resource map" 
+			> y haz clic en tu tabla de enrutamiento pública 
+			
+			> Clic en: Edit Route
+			> clic en: Add route
+					> Destination: (rango cide de destino) 192.168.0.0/16
+					> Target     : Peering connection: (seleciona tu conexión "origen-destino")
+					> Guardar
+
+--------------------------------------------------------------	
+Paso 11: Agregar ruta en RT Destino
+--------------------------------------------------------------
+
+Ir a: VPC: > clic en: "VPC-Destino" 
+			> ve a la solapa de "Resource map" 
+			> y haz clic en tu tabla de enrutamiento pública 
+			
+			> Clic en: Edit Route
+			> clic en: Add route
+					> Destination: (rango cide de Origen) 10.0.0.0/16
+					> Target     : Peering connection: (seleciona tu conexión "origen-destino")
+					> Guardar
+
+--------------------------------------------------------------	
+Paso 11: Probar conectividad de ec2 Origen a ec2 Destino 
+--------------------------------------------------------------
+
+     Desde "session manager" de instancia de origen: 
+	 
+     [ ping ip-privada-instancia-destino ]
+	   ping 10.0.9.148
+
+
+--------------------------------------------------------------	
+Paso 12: Probar conectividad de ec2 Destino a ec2 Origen 
+--------------------------------------------------------------
+
+     Desde "session manager" de instancia de origen: 
+	 
+     [ ping ip-privada-instancia-destino ]
+	   ping 10.0.9.148
+
+
+--------------------------------------------------------------	 
+Paso 13:  Adjuntar pantallazo del resultado del comando "ping" 
+          ejecutado en el paso 11 o 12
+--------------------------------------------------------------	
+   
+	
+
+

@@ -1,0 +1,214 @@
+
+----------------------------------------------------------------
+--**************************************************************
+
+
+-- Procedimiento: Crear una conexión "Vpc Peering" -  Paso a Paso
+
+
+----------------------------------------------------------------
+--**************************************************************
+
+Referencias: 
+https://cidr.xyz/
+https://www.davidc.net/sites/default/subnets/subnets.html
+
+
+Comando de control de conectividad: 
+-----------------------------------
+cd ~
+curl -I https://aws.amazon.com/training/
+
+Instrucciones:
+
+--------------------------------------------------------------
+Paso 1: Crear una VPC "Origen" con:
+--------------------------------------------------------------
+	
+	Nombre: "VPC-Origen"
+	Rango CIDR  10.0.0.0/16
+	Zonas de disponibilidad: 1 
+	Subnets Publica: 1
+	Subnets Privada: 0
+	Nat Gateways   : 0
+	VPC Endpoints  : 0
+	
+--------------------------------------------------------------
+Paso 2: Crear una VPC "Destino" con:
+--------------------------------------------------------------
+	
+	Nombre: "VPC-Destino"
+	Rango CIDR 192.168.0.0/16
+	Zonas de disponibilidad: 1 
+	Subnets Publica: 1
+	Subnets Privada: 0
+	Nat Gateways   : 0
+	VPC Endpoints  : 0
+
+
+--------------------------------------------------------------	
+Paso 3:	Crear Gupo de seguridad "Origen"
+--------------------------------------------------------------	
+
+	Name         : "Origen-peering-sg"
+	Description  : "Origen-peering-sg"
+	VPC          : "Origen-VPC"
+	
+	Inbound Rules: 
+				  > Add rules:
+					> Type      : SSH
+					> Protocol  : TCP
+					> Port      : 22
+					> Source	: Anywhere ipv4
+					
+				> Add rules:
+					> Type      : HTTP
+					> Protocol  : TCP
+					> Port      : 80
+					> Source	: Anywhere ipv4
+					
+				> Add rules:
+					> Type      : All icmp ipv4
+					> Protocol  : ICMP
+					> Port      : all
+					> Source	: (Rango CIDR DE VPS DE DESTINO) 192.168.0.0/16
+
+
+--------------------------------------------------------------	
+Paso 4:	Crear Gupo de seguridad "Destino"
+--------------------------------------------------------------	
+
+	Name         : "Destino-peering-sg"
+	Description  : "Destino-peering-sg"
+	VPC          : "Destino-VPC"
+	
+	Inbound Rules: 
+				  > Add rules:
+					> Type      : SSH
+					> Protocol  : TCP
+					> Port      : 22
+					> Source	: Anywhere ipv4
+					
+				> Add rules:
+					> Type      : HTTP
+					> Protocol  : TCP
+					> Port      : 80
+					> Source	: Anywhere ipv4
+					
+				> Add rules:
+					> Type      : All icmp ipv4
+					> Protocol  : ICMP
+					> Port      : all
+					> Source	: (Rango CIDR DE VPS DE ORIGEN) 10.0.0.0/16
+
+--------------------------------------------------------------	
+Paso 5:	Lanzar una instancia "Origen" en la subnet publica 
+--------------------------------------------------------------	
+	Name "Origen"
+	AMI/ Instance Type: Predeterminados
+	Key Pair : Proceder sin clave
+	VPC: "Origen-VPC"
+	Ip pública: Habilitado
+	Subnet: "Publica"
+	Grupo de seguridad: "Origen-peering-sg" 
+	IAM instance profile "LabInstanceProfile" por defecto
+
+--------------------------------------------------------------	
+Paso 6: Lanzar instancia "Destino" en la 
+--------------------------------------------------------------
+	Name "Destino"
+	AMI/ Instance Type: Predeterminados
+	Key Pair : Proceder sin clave
+	VPC: "Destino-VPC"
+	Ip pública: Habilitado
+	Subnet: "Publica"
+	Grupo de seguridad: "Destino-peering-sg" 
+	IAM instance profile "LabInstanceProfile" por defecto
+	
+--------------------------------------------------------------	
+Paso 7: conectarse por session Manager a la instancia pública "Origen"
+        y comprobar si hay conctividad con la instancia "Destino":
+--------------------------------------------------------------
+   
+     [ ping ip-privada-instancia-destino ]
+	   ping 192.168.6.40
+	   
+	   (si no hay conectividad seguimos al paso sig.)
+
+
+--------------------------------------------------------------	
+Paso 8: Crear conexión de peering 
+--------------------------------------------------------------
+
+Ir a: VPC > Peering Connection > Create peering connection 
+
+		> Name: "Origen-Destino-Peering"
+		
+		> VPC ID: "Origen-VPC"
+
+		> Select another VPC:
+				> VPC ID: "Destino-VPC"			
+				> Clic en: Create peering connection
+								
+-------------------------------------------------------------	
+Paso 9: Validar conexión de peering 
+--------------------------------------------------------------
+
+Ir a: VPC > Peering Connection > "Origen-Destino-Peering"
+
+			>clic botón "Acciones" >  "Accept request"
+
+--------------------------------------------------------------	
+Paso 10: Agregar ruta en RT Origen 
+--------------------------------------------------------------
+
+Ir a: VPC: > clic en: "VPC-Origen" 
+			> ve a la solapa de "Resource map" 
+			> y haz clic en tu tabla de enrutamiento pública 
+			
+			> Clic en: Edit Route
+			> clic en: Add route
+					> Destination: (rango cide de destino) 192.168.0.0/16
+					> Target     : Peering connection: (seleciona tu conexión "origen-destino")
+					> Guardar
+
+--------------------------------------------------------------	
+Paso 11: Agregar ruta en RT Destino
+--------------------------------------------------------------
+
+Ir a: VPC: > clic en: "VPC-Destino" 
+			> ve a la solapa de "Resource map" 
+			> y haz clic en tu tabla de enrutamiento pública 
+			
+			> Clic en: Edit Route
+			> clic en: Add route
+					> Destination: (rango cide de Origen) 10.0.0.0/16
+					> Target     : Peering connection: (seleciona tu conexión "origen-destino")
+					> Guardar
+
+--------------------------------------------------------------	
+Paso 11: Probar conectividad de ec2 Origen a ec2 Destino 
+--------------------------------------------------------------
+
+     Desde "session manager" de instancia de origen: 
+	 
+     [ ping ip-privada-instancia-destino ]
+	   ping 10.0.9.148
+
+
+--------------------------------------------------------------	
+Paso 12: Probar conectividad de ec2 Destino a ec2 Origen 
+--------------------------------------------------------------
+
+     Desde "session manager" de instancia de origen: 
+	 
+     [ ping ip-privada-instancia-destino ]
+	   ping 10.0.9.148
+
+
+--------------------------------------------------------------	 
+--------------------------------------------------------------	
+   
+	
+
+

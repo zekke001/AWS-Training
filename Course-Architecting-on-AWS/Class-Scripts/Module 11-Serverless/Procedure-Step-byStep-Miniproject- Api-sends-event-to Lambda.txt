@@ -1,0 +1,85 @@
+
+------------------------------------------------------------------------
+************************************************************************
+
+-- Procedimento para crear Api que envia un evento a Lambda
+
+
+************************************************************************
+------------------------------------------------------------------------
+
+
+--------------------------------------------------------------
+Paso 1: Crear función Lambda 
+--------------------------------------------------------------
+
+Ir a: Lambda > Functions > Create function 
+			> Function name: "xxxx-holamundo"
+			> Runtime: Python 3.9
+			> Change default execution role
+				>  Use an existing role
+				>  buscar  -->>>>  "serverless-api-lambda-role"
+			> Create function
+			
+		> editar tu código : 
+		  reemplaza "Hola desde Lambda" por otra frase
+		  
+----------------------------------------
+		
+import json
+
+def lambda_handler(event, context):
+    # TODO implement
+    return {
+        'statusCode': 200,
+        'body': json.dumps('Restaurante Felipe: El menu de los findes es cordero al asador a 24.90 €') 
+    }
+
+
+---------------------------------------
+
+
+--------------------------------------------------------------
+Paso 3: Hacer deploy y testear Lambda
+     
+--------------------------------------------------------------
+Ir a: Lambda > Functions > xxxx-holamundo >
+     > pestaña "Configuration"
+			> "Trggers"
+				> (observar cambios)
+
+
+	>  clic en boton Deploy
+	>  clic en boton Test
+	> Event name: "test"
+     > clic en botón Test (otra vez)
+	 
+	 > Observar resultados
+
+
+--------------------------------------------------------------
+Paso 3: Agregar trigger a lambda
+--------------------------------------------------------------
+
+Ir a : Lambda > Functions > xxxx-holamundo
+
+Clicc en botón > "Add trigger"
+			> Trigger configuration 	
+						> select > Api Gateway
+						> Intent
+							> Create a new API
+							> HTTP API (Marcado)
+							> Additional settings
+								> Security
+									> Open
+									>  Cross-origin resource sharing (CORS) (Marcado)
+							> Add
+							
+--------------------------------------------------------------
+Paso 2: Validar el ApiGateway endpoint en un nuevo navegador
+--------------------------------------------------------------
+
+API endpoint: https://gh131nlqck.execute-api.us-east-1.amazonaws.com/default/tetrisHelloWorld
+
+--------------------------------------------------------------
+--------------------------------------------------------------

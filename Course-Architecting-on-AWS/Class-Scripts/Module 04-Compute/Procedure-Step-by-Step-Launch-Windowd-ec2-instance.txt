@@ -1,0 +1,80 @@
+-------------------------------------------------------
+--*****************************************************
+
+-- Procedimiento - Lanzar instancia WINDOWS en ec2
+
+
+--*****************************************************
+--------------------------------------------------------
+
+
+--------------------------------------------------------
+Paso 0 : Lanzar instancia WINDOWS ec2 
+---------------------------------------------------------
+Lanzar una instancia 
+		> AMI: Microsoft Windows Server 2022 Base
+		
+		> Instance type: t2.micro
+			> Key Pair:      (Crear una nueva clave y guardar en local)
+			> Key pair name: "winkeypair"
+			> Key pair type: RSA
+			> Private key file format: ".pem"
+			> Create Key Pair
+		
+		> Network settings:
+			> en la VPC "Default" 
+			> en la subnet pública: "1a" 
+				
+			> Auto-assign public IP: "Enabled"
+			
+		> Firewall (security groups)
+			>  Security Group ->
+			> Allow RDP traffic from (Marcado)
+				> Selecionar "My IP"
+				
+				> (Puedes vlidar tu ip en: )
+				   https://whatismyipaddress.com/es/mi-ip
+				   
+					> Create security group
+				
+					> Configure storage: 
+					      >  "30 GB"   - "gp2"	
+                    > Tenancy:
+						> "Shared"
+					
+					> IAM instance profile 
+							> "LabInstanceProfile"
+
+
+--------------------------------------------------------
+Paso 0 : Entrar a instancia WINDOWS ec2 
+---------------------------------------------------------
+En el monitor de ec2:
+Ir a: 
+      EC2 >  Instances > i-0c6c6d854a2049dd6 > Connect to instance
+	  
+	  > Pesataña "RDP Client"
+		> Connect using RDP client (Marcado)
+		
+		clic en:
+		> Password > Get password 
+				>  Get Windows password 
+				
+				> Private key>:
+				> Upload private key file > (subir el archivo de keypair en local)
+					> clic en: Decrypt password
+					> copiar la password ahora mostrada 
+					> ej: (0Ke-NI2SOrkJCT;H(pDs&puh&WGvvf45)
+		
+		Los datos de acceso de Virtual Desktp serán
+		Public DNS : ec2-99-999-99-99.compute-1.amazonaws.com
+		Username   : Administrator
+		Password   : 0Ke-NI99999999999999999999
+		
+		Acer clic en: Download remote desktop file
+		> ejecutar el archivo bajado 
+		> Conectar
+		> Ingresar clave:  "0Ke-NI2S999999999999999"
+		> Abrir sesión de Windows
+	    
+------------------------------------------------------------------------

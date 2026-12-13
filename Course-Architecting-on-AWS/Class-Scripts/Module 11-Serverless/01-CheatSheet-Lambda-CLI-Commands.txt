@@ -1,0 +1,98 @@
+AWS Lambda | Guía rápida de AWS CLI v2
+12 comandos de uso habitual · Ejemplos para Bash / AWS CloudShell
+Región de ejemplo: us-east-1. Sustituye los datos ficticios por los de tu entorno.
+Los ejemplos se consultan por separado y requieren permisos sobre los recursos indicados.
+
+Para crear o actualizar código, prepara funcion.zip con un módulo lambda_function.py que defina lambda_handler(event, context). El rol de ejecución debe existir y confiar en Lambda.
+
+--------------------------------------------------------------------
+01. Listar funciones
+Descr: Muestra los nombres y los entornos de ejecución de las funciones de la región.
+--------------------------------------------------------------------
+
+aws lambda list-functions --query 'Functions[].[FunctionName,Runtime]' --output table --region us-east-1
+
+--------------------------------------------------------------------
+02. Crear una función
+Descr: Despliega el ZIP y configura el punto de entrada de Python.
+--------------------------------------------------------------------
+
+aws lambda create-function --function-name demo-pedidos --runtime python3.13 --handler lambda_function.lambda_handler --role arn:aws:iam::123456789012:role/demo-lambda --zip-file fileb://funcion.zip --region us-east-1
+
+--------------------------------------------------------------------
+03. Consultar una función
+Descr: Muestra el ARN de la función desplegada.
+--------------------------------------------------------------------
+
+aws lambda get-function --function-name demo-pedidos --query Configuration.FunctionArn --region us-east-1
+
+--------------------------------------------------------------------
+04. Revisar la configuración
+Descr: Consulta la memoria, el tiempo máximo y el punto de entrada.
+--------------------------------------------------------------------
+
+aws lambda get-function-configuration --function-name demo-pedidos --query '[MemorySize,Timeout,Handler]' --region us-east-1
+
+--------------------------------------------------------------------
+05. Invocar con un pedido
+Descr: Envía un evento JSON de forma síncrona y guarda la respuesta en respuesta.json.
+--------------------------------------------------------------------
+
+aws lambda invoke --function-name demo-pedidos --cli-binary-format raw-in-base64-out --payload '{"pedido":"P-1001"}' respuesta.json --region us-east-1
+
+--------------------------------------------------------------------
+06. Actualizar el código
+Descr: Reemplaza el código de la versión de trabajo con el ZIP local.
+--------------------------------------------------------------------
+
+aws lambda update-function-code --function-name demo-pedidos --zip-file fileb://funcion.zip --region us-east-1
+
+--------------------------------------------------------------------
+07. Ajustar memoria y duración
+Descr: Asigna 512 MB y limita cada invocación a 30 segundos.
+--------------------------------------------------------------------
+
+aws lambda update-function-configuration --function-name demo-pedidos --memory-size 512 --timeout 30 --region us-east-1
+
+--------------------------------------------------------------------
+08. Publicar una versión
+Descr: Crea una versión numerada e inmutable a partir del código y la configuración actuales.
+--------------------------------------------------------------------
+
+aws lambda publish-version --function-name demo-pedidos --description 'Primera version de clase' --region us-east-1
+
+--------------------------------------------------------------------
+09. Listar versiones
+Descr: Muestra las versiones y la fecha de su última modificación.
+--------------------------------------------------------------------
+
+aws lambda list-versions-by-function --function-name demo-pedidos --query 'Versions[].[Version,LastModified]' --output table --region us-east-1
+
+--------------------------------------------------------------------
+10. Crear un alias
+Descr: Dirige el alias aula a la versión publicada 1.
+--------------------------------------------------------------------
+
+aws lambda create-alias --function-name demo-pedidos --name aula --function-version 1 --region us-east-1
+
+--------------------------------------------------------------------
+11. Ver orígenes de eventos
+Descr: Enumera las asignaciones que entregan lotes de eventos a la función, como una cola SQS.
+--------------------------------------------------------------------
+
+aws lambda list-event-source-mappings --function-name demo-pedidos --region us-east-1
+
+--------------------------------------------------------------------
+12. Eliminar la función
+Descr: Elimina la función completa, incluidas todas sus versiones y alias.
+--------------------------------------------------------------------
+
+aws lambda delete-function --function-name demo-pedidos --region us-east-1
+
+Contenido de lambda_function.py (coloca el archivo en la raíz de funcion.zip)
+
+def lambda_handler(event, context):
+    return {"pedido": event.get("pedido"), "estado": "recibido"}
+
+Referencia oficial de AWS CLI v2
+https://docs.aws.amazon.com/cli/latest/reference/lambda/index.html

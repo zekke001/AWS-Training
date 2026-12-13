@@ -1,0 +1,202 @@
+----------------------------------------------------------------
+--**************************************************************
+
+-- Porcedimiento: 
+--		Lanzar RDS Mysql
+--		Crear grupos de seguridad para BD y EC2
+--		Lanzar Instancia ec2 
+--		ConectarsE, desde dentro de ec2, con la base de datos RDS
+-- 		por línea de comando
+
+
+--**************************************************************
+----------------------------------------------------------------
+
+----------------------------------------------------------------
+Paso 1: Lanzar una instancia de RDS de MySql en la VPC "Default" 
+----------------------------------------------------------------
+
+	Creation Method                   = "Standard Create"
+	Engine Options                    = "MysQL"
+	
+	Templates                         = "Free Tier"
+    Definir "DB instance identifier"  = (Poner Nombre) "Mysqldb2024"
+	
+	Definir  "Master Username"        = (Poner Nombre) "Mysqldb2024" 	
+	Definir  "Master password"        = (Poner Nombre) "immune200"
+ 
+	Instance configuration:
+	(Instancia por defecto)    
+			> (seleccionar)  db.t3.micro
+
+	VPC security group (firewall):
+		                       > (seleccionar) "Create new" 	  
+									> (Poner Nombre) "My-rds-SG"
+			> Availability Zone:    	"us-east-1a"						
+									
+
+	Additional configuration:  3306
+	------------------------------------------------------
+	
+	Database port: (ingresar)  > "3306"
+		
+	Initial database name      > "Mysqldb2024"
+
+	Enable automated backups   > (deseleccionado)
+
+	Enable encryption          > (deseleccionado)
+		
+	Enable auto minor version upgrade > (deseleccionado)
+
+	Enable deletion protection > (seleccionado)
+
+	Crear Base de datos	
+	"Suggested add-ons for mysqldb2024" > "Close"
+
+
+--------------------------------------------------------
+Paso 2: Revisar el security group relacionado a la BD
+---------------------------------------------------------
+ir a: 
+		> RDS > Databases > mysqldb2024 y dejar la regla igual a esta:
+					> Pesataña "Connectivity & security"
+							> Security 
+									> VPC security groups
+								> My-rds-SG2 
+										
+								> Security group rule ID
+									Type        MySql/Aurora 
+									Protocol    TCP
+									Port range  3306 
+									Source      Custom 
+												"0.0.0.0/0"
+		
+-------------------------------------------------------------------------
+Agregar security Group: "Mysql-database-sg"
+-------------------------------------------------------------------------
+
+Ir a: 
+      EC2 > Security Groups > sg-0611b99999 >  create security group
+	  
+	  > Name  Mysql-database-sg	
+	  
+		> Agregar nueva ruta de entrada:
+		> Inbound rules
+			> clic en: "Add rule"
+				>	Type: "Mysql/Aurora"  
+					Protocol "TCP"  
+					Port "3306" 
+					Source "0.0.0.0/0"
+
+		Mysql-database2-sg
+--------------------------------------------------------
+Paso : Lanzar instancia Linux ec2 
+---------------------------------------------------------
+Lanzar una instancia 
+		> AMI: con Amazon Linux 2023 AMI
+		> Network settings:
+			> en la VPC "Default" 
+			> en la subnet pública: "1a" 
+				
+			> Auto-assign public IP: "Enabled"
+		>  Security Group ->
+				> Create security group
+				
+					> Security group name:    "Mysql-database-sg"
+					> Description - required: "Mysql-database-sg"
+					
+					> IAM instance profile 
+							> "LabInstanceProfile"
+					
+
+-------------------------------------------------------------------------
+Paso 3: Conectarse a la instancia ec2 con System Manager
+       Instalaremos cliente de Mysql en la instancia (comando)
+-------------------------------------------------------------------------
+
+sudo rpm -Uvh https://dev.mysql.com/get/mysql57-community-release-el7-11.noarch.rpm 
+
+sudo rpm --import https://repo.mysql.com/RPM-GPG-KEY-mysql-2022
+
+sudo yum install mysql-community-server 
+
+(Confirmar: "y" esperar al fin de la carga)
+
+-------------------------------------------------------------------------
+Paso 4: Copiar el endpoint de la base de datos: (En consola RDS)
+------------------------------------------------------------------------
+
+Ir a: RDS  > Databases  > mysqldb2024 
+				> Pestaña "Connectivity & security"
+				> buscr y copiar "Endpoint & port"
+				> Ej:  "mysqldb2024.cpmcx8fihhjs.us-east-1.rds.amazonaws.com"
+				
+				       mysqldb2024.cpmcx8fihhjs.us-east-1.rds.amazonaws.com
+
+                                 
+-------------------------------------------------------------------------
+Paso 5: Conectarse al RDS desde ec2 (comando)
+		    Reemplazar con su ENDPOINT de RDS >>: ""mysqldb2024.cni0mya..." 
+			
+			Definir  "Master Username"        = (Poner Nombre) "Mysqldb2024" 	
+			Definir  "Master password"        = (Poner Nombre) immune200
+------------------------------------------------------------------------
+
+
+
+Ejemplo: 
+---------------------------------------------------------------------------
+
+
+mysql -h mysqldb2024.cpmcx8fihhjs.us-east-1.rds.amazonaws.com -P 3306 -u Mysqldb2024 -p
+
+
+mysql -h mysqldb2024.cpmcx8fihhjs.us-east-1.rds.amazonaws.com -P 3306 -u Mysqldb2024 -p
+
+
+
+> Ingresar password cuando se requiera ( immune200 ) 
+
+------------------------------------------------------------------------
+Paso 6: Crear Base de datos desde ec2 y tablas (comando)
+------------------------------------------------------------------------
+
+CREATE DATABASE company;
+
+show databases;
+
+USE company;
+
+CREATE TABLE employee (
+    id INT AUTO_INCREMENT,
+    name VARCHAR(50) NOT NULL,
+    PRIMARY KEY(id)
+) ENGINE=InnoDB;
+
+------------------------------------------------------------------------
+Paso 7:  Insertar en tablas (comando)
+------------------------------------------------------------------------
+
+INSERT INTO employee(id,name) VALUES(1, 'Zipi Zape');
+
+INSERT INTO employee(id,name) VALUES(3, 'Manolito Gafotas');
+
+INSERT INTO employee(id,name) VALUES(2, 'Mortadelo ');
+
+------------------------------------------------------------------------
+Paso 8 :  Hacer un select de los registros insertados (comando)
+------------------------------------------------------------------------
+
+select * from employee;
+
+------------------------------------------------------------------------
+
+------------------------------------------------------------------------
+Paso 9: Terminar las pruebas
+------------------------------------------------------------------------
+
+Eliminar la base de datos (por consola)
+
+Terminar la instancia ec2
+
+------------------------------------------------------------------------

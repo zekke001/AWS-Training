@@ -1,0 +1,15 @@
+{
+	"Version": "2012-10-17",
+	"Id": "Policy1706878626357",
+	"Statement": [
+		{
+			"Sid": "Stmt1706878624793",
+			"Effect": "Deny",
+			"Principal": {
+				"AWS": "arn:aws:iam::[YOUR-ACCOUNT-NBR-HERE]:user/[YOUR-USERNAME-HERE]"
+			},
+			"Action": "s3:*",
+			"Resource": "arn:aws:s3:::[YOUR-BUCKET-NAME-HERE]"
+		}
+	]
+}

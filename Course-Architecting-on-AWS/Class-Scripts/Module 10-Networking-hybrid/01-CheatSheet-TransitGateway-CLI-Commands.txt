@@ -1,0 +1,93 @@
+AWS Transit Gateway | Guía rápida de AWS CLI v2
+12 comandos de uso habitual · Ejemplos para Bash / AWS CloudShell
+Región de ejemplo: us-east-1. Sustituye los datos ficticios por los de tu entorno.
+Los ejemplos se consultan por separado y requieren permisos sobre los recursos indicados.
+
+Usa una subred por zona que quieras conectar. Los comandos de asociación y propagación suponen una tabla personalizada. Comprueba las asociaciones existentes antes de cambiarlas.
+
+--------------------------------------------------------------------
+01. Crear un Transit Gateway
+Descr: Crea el gateway con ASN privado 64520 y desactiva la asociación y propagación automáticas en la tabla predeterminada.
+--------------------------------------------------------------------
+
+aws ec2 create-transit-gateway --description 'Red de aula' --options AmazonSideAsn=64520,DefaultRouteTableAssociation=disable,DefaultRouteTablePropagation=disable --region us-east-1
+
+--------------------------------------------------------------------
+02. Consultar el gateway
+Descr: Muestra el estado y las opciones del Transit Gateway.
+--------------------------------------------------------------------
+
+aws ec2 describe-transit-gateways --transit-gateway-ids tgw-0123456789abcdef0 --region us-east-1
+
+--------------------------------------------------------------------
+03. Conectar una VPC
+Descr: Crea un VPC attachment usando una subred de la VPC. Espera a que el gateway esté disponible.
+--------------------------------------------------------------------
+
+aws ec2 create-transit-gateway-vpc-attachment --transit-gateway-id tgw-0123456789abcdef0 --vpc-id vpc-0123456789abcdef0 --subnet-ids subnet-0123456789abcdef0 --region us-east-1
+
+--------------------------------------------------------------------
+04. Listar conexiones de VPC
+Descr: Muestra los VPC attachments asociados al gateway y su estado.
+--------------------------------------------------------------------
+
+aws ec2 describe-transit-gateway-vpc-attachments --filters Name=transit-gateway-id,Values=tgw-0123456789abcdef0 --region us-east-1
+
+--------------------------------------------------------------------
+05. Crear una tabla de tránsito
+Descr: Crea una tabla de rutas dentro del Transit Gateway.
+--------------------------------------------------------------------
+
+aws ec2 create-transit-gateway-route-table --transit-gateway-id tgw-0123456789abcdef0 --region us-east-1
+
+--------------------------------------------------------------------
+06. Listar tablas de tránsito
+Descr: Localiza las tablas de rutas de este gateway.
+--------------------------------------------------------------------
+
+aws ec2 describe-transit-gateway-route-tables --filters Name=transit-gateway-id,Values=tgw-0123456789abcdef0 --region us-east-1
+
+--------------------------------------------------------------------
+07. Asociar una conexión a la tabla
+Descr: Selecciona la tabla que evaluará el tráfico entrante desde este attachment disponible.
+--------------------------------------------------------------------
+
+aws ec2 associate-transit-gateway-route-table --transit-gateway-route-table-id tgw-rtb-0123456789abcdef0 --transit-gateway-attachment-id tgw-attach-0123456789abcdef0 --region us-east-1
+
+--------------------------------------------------------------------
+08. Propagar rutas de la VPC
+Descr: Anuncia los bloques de la VPC conectada en la tabla indicada.
+--------------------------------------------------------------------
+
+aws ec2 enable-transit-gateway-route-table-propagation --transit-gateway-route-table-id tgw-rtb-0123456789abcdef0 --transit-gateway-attachment-id tgw-attach-0123456789abcdef0 --region us-east-1
+
+--------------------------------------------------------------------
+09. Crear una ruta estática
+Descr: Dirige el prefijo indicado al attachment. El destino debe ser alcanzable por esa conexión.
+--------------------------------------------------------------------
+
+aws ec2 create-transit-gateway-route --destination-cidr-block 10.20.1.0/24 --transit-gateway-route-table-id tgw-rtb-0123456789abcdef0 --transit-gateway-attachment-id tgw-attach-0123456789abcdef0 --region us-east-1
+
+--------------------------------------------------------------------
+10. Buscar una ruta exacta
+Descr: Busca el prefijo /24 en la tabla y muestra el attachment de destino.
+--------------------------------------------------------------------
+
+aws ec2 search-transit-gateway-routes --transit-gateway-route-table-id tgw-rtb-0123456789abcdef0 --filters Name=route-search.exact-match,Values=10.20.1.0/24 --region us-east-1
+
+--------------------------------------------------------------------
+11. Eliminar una ruta estática
+Descr: Retira la ruta estática /24 de la tabla de tránsito.
+--------------------------------------------------------------------
+
+aws ec2 delete-transit-gateway-route --transit-gateway-route-table-id tgw-rtb-0123456789abcdef0 --destination-cidr-block 10.20.1.0/24 --region us-east-1
+
+--------------------------------------------------------------------
+12. Desconectar una VPC
+Descr: Elimina el attachment y corta la conectividad de la VPC a través de él.
+--------------------------------------------------------------------
+
+aws ec2 delete-transit-gateway-vpc-attachment --transit-gateway-attachment-id tgw-attach-0123456789abcdef0 --region us-east-1
+
+Referencia oficial de AWS CLI v2
+https://docs.aws.amazon.com/cli/latest/reference/ec2/index.html

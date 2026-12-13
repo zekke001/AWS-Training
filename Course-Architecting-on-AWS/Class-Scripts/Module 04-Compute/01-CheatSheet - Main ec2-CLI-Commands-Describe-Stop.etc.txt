@@ -1,0 +1,80 @@
+---------------------------------------------------
+
+-- Cheatsheet principales comandos CLI para ec2 
+
+
+---------------------------------------------------
+
+
+Activar Cloudwatch para que monitorize la instancia
+---------------------------------------------------
+aws ec2 monitor-instances --instance-ids i-06e644909b55943ba
+
+
+Obtener info de instancias
+---------------------------------------------------
+--Todas las desplegadas
+aws ec2 describe-instances
+
+-- una instancia en particular - filtrado por etiqueta
+aws ec2 describe-instances --filter Name=tag:Name,Values=apache2
+
+-- una instancia en particular filtrado por Id
+aws ec2 describe-instances --filter --instance-ids i-06e644909b55943ba
+
+
+-- lista ec2 filtra por tag ---***************************************
+
+
+aws ec2 describe-instances --filters "Name=tag:Name,Values=lee-en-3"
+
+Gestión de instancias
+---------------------------------------------------
+
+--Iniciar
+aws ec2 start-instances --instance-ids i-06e644909b55943ba
+
+--Reiniciar
+aws ec2 reboot-instances --instance-ids i-06e644909b55943ba
+
+-- Detener temporalmente
+aws ec2 stop-instances --instance-ids i-06e644909b55943ba
+
+--Eliminar permanentemente
+aws ec2 terminate-instances --dry-run --instance-ids i-06e644909b55943ba
+
+
+Crear una etiqueta a una instancia 
+-------------------------------------------------
+aws ec2 create-tags --resources i-06e644909b55943ba --tags Key=Department,Value=Finance
+
+-- revisar cambios 
+aws ec2 describe-instances --filter Name=tag:Department,Values=Finance
+
+
+Crear imagen (y un snapshot de la instancia a la vez)
+--------------------------------------------------
+aws ec2 create-image --instance-id i-06e644909b55943ba --name "Dev AMI" --description "AMI de prueba"
+
+--Revisar la imagen creada
+aws ec2 describe-images --image-ids ami-06ea05a6d2a75f67c
+
+11. Delete an Image
+--------------------------------------------------
+--When you create an image, it also creates a snapshot.
+--So, when you are deleting your image you have to do two things.
+--First, use the “aws ec2 deregister-image” command to dereigser the Image.
+
+aws ec2 deregister-image --image-id ami-2d574747
+
+--Next, use the “aws ec2 delete-snapshot” command to delete the snapshot that is associated with your image.
+
+aws ec2 delete-snapshot --snapshot-id snap-4e665454
+
+
+---------------------------------------------
+Obtiene el log en una línea 
+aws ec2 get-console-output --instance-id i-06e644909b55943ba > mylog.txt
+
+
+

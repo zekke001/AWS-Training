@@ -1,0 +1,41 @@
+---------------------------------------------------------------------
+-- 
+--Script CLI para listar info de metadatos desde dentro de una instancia ec2:
+-- Ejecute este script para capturar los metadatos de la intancia en tiempo real:
+-- Usado de forma frecuente desde UserData
+
+--------------------------------------------------------------------
+
+TOKEN=$(curl -s -X PUT "http://169.254.169.254/latest/api/token" -H "X-aws-ec2-metadata-token-ttl-seconds: 21600")
+
+ACCOUNT_ID=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/identity-credentials/ec2/info | grep "AccountId" | awk -F\" '{print $4}')
+
+AMI_ID=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/ami-id)
+
+AVAILABILITY_ZONE=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/placement/availability-zone)
+
+AVAILABILITY_ZONE_ID=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/placement/availability-zone-id)
+
+HOSTNAME=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/hostname)
+
+INSTANCE_ID=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id)
+
+INSTANCE_TYPE=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-type)
+
+LOCAL_IPV4=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/local-ipv4)
+
+MAC_ADDRESS=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/mac)
+
+SECURITY_GROUPS=$(curl -s -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/security-groups)
+
+echo " "
+echo "Account           :" $ACCOUNT_ID
+echo "AMI               :" $AMI_ID
+echo "Avaialbility Zone :" $AVAILABILITY_ZONE
+echo "Host (dns)        :" $HOSTNAME
+echo "ID de Instancia   :" $INSTANCE_ID
+echo "Instance type     :" $INSTANCE_TYPE
+echo "Ip Privada        :" $LOCAL_IPV4
+echo "Mac address       :" $MAC_ADDRESS
+echo "Security Groups   :" $SECURITY_GROUPS
+echo " "

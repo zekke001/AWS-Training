@@ -1,0 +1,126 @@
+----------------------------------------------------------------
+--**************************************************************
+
+--  Procedimiento: Conectarse a RDS desde un cliente sql
+--  desde una pc local
+
+
+----------------------------------------------------------------
+--**************************************************************
+----------------------------------------------------------------
+Paso 0: Lanzar una instancia de RDS de MySql
+----------------------------------------------------------------
+
+	Creation Method                   = "Standard Create"
+	Engine Options                    = "MysQL"
+	
+	Templates                         = "Free Tier"
+    Definir "DB instance identifier"  = (Poner Nombre) "MysqlFromLocal"
+	
+	Definir  "Master Username"        = (Poner Nombre) "admin" 	
+	Definir  "Master password"        = (Poner Nombre) "immune200"
+ 
+	Instance configuration:
+	(Instancia por defecto)    
+			> (seleccionar)  db.t3.micro
+	
+	IMPORTANTE!
+	-------------------------------------------		
+	Public access: Yes (Marcado)
+    -----------------------------------------------
+	VPC security group (firewall):
+		                       > (seleccionar) "Create new" 	  
+									> (Poner Nombre) "FromLocal-SG"
+			> Availability Zone:    	"us-east-1a"						
+									
+
+	Additional configuration:  3306
+	------------------------------------------------------
+	
+	Database port: (ingresar)  > "3306"
+		
+	Initial database name      > "MysqlFromLocal"
+
+	Enable automated backups   > (deseleccionado)
+
+	Enable encryption          > (deseleccionado)
+		
+	Enable auto minor version upgrade > (deseleccionado)
+
+	Enable deletion protection > (seleccionado)
+
+	Crear Base de datos	
+	"Suggested add-ons for MysqlFromLocal" > "Close"
+	
+
+
+----------------------------------------------------------------
+Paso 2:  Instalar cliente SQL en máquinal local
+----------------------------------------------------------------
+
+		> Descargar un cliente local de sql:		
+		> recomendado para Windows/MacOS Dbeaver: https://dbeaver.io/download/		
+		> Instalar y lanzar Dbeaver en máquina local
+
+----------------------------------------------------------------
+Paso 3: Copiar endpoint url de base de datos 
+----------------------------------------------------------------
+
+Ir a: RDS > Database > "MysqlFromLocal" 
+					 > Connectivity and Security: 
+					 > Endpoint and port: (copiar el endpoint al portapapeles)
+
+----------------------------------------------------------------
+Paso 4: Validar reglas del grupo de seguridad de la BD
+----------------------------------------------------------------
+
+Ir a: RDS > Database > "MysqlFromLocal" 
+					 > Connectivity and Security: 
+					 > Security 
+					 > Vpc security groups > (clic en el SG)
+						> Validar "Inbound rules" 
+						> Validar que hay reglas "anywhere" para el puerto 3306 
+						> (en el caso de mysql) 
+						> de no haberlas crearlas. 
+						
+				     	IPv4	MYSQL/Aurora	TCP	3306	0.0.0.0/0
+
+----------------------------------------------------------------
+Paso 5:  Crear conexión desde cliente sql
+
+   "DB instance identifier"  = (Poner Nombre) "MysqlFromLocal"
+   "Username"   =  admin 	
+   "password"   =  immune200
+----------------------------------------------------------------
+
+Ir a consola Dbeaver > botón derecho en: 
+						> "Dbeaver Sample Database"
+						> Create 
+							> Connection 
+								> "Mysql"
+								> Next 
+								> Pestaña Main
+									> Connect by (Host) marcado
+									> Server host: (pegar endpoint db)
+									> Username: "admin"
+									> Password: "xxxxx"
+									> clic en: "Test connection"
+									> Finish 
+									
+----------------------------------------------------------------
+Paso 6: Conectarse a la base de datos
+----------------------------------------------------------------
+
+Ir a consola Dbeaver > botón derecho en: 
+						> "Dbeaver Sample Database"
+						> buscar base de datos con el endpoint (clic)
+						> Database > sys > Sql Editor
+								   > Open sql script
+								   > crear script 
+								   > "select * from sys_config sc" (boton derecho)
+								   > Execute > Execute sql query
+
+
+----------------------------------------------------------------
+Paso :  
+----------------------------------------------------------------

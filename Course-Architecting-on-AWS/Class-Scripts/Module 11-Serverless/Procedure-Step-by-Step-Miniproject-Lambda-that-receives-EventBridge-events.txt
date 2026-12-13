@@ -1,0 +1,225 @@
+
+--------------------------------------------------------------
+--************************************************************
+
+Porcedimiento Mini-Proyecto - Una Lambda que recibe eventos de Eventbridge
+
+--------------------------------------------------------------
+--************************************************************
+
+Paso 1: Agregar función Lambda 
+Paso 2: Agregar código Ptython a Lambda
+Paso 3: Agregar función Lambda "ReceiveEventLambda"
+Paso 4: Agregar código Ptython a "ReceiveEventLambda"
+Paso 5: Crear Bus de EventBridge
+Paso 6: Editar codigo lambda SendEventLambda
+Paso 7: Crear reglas de EventBridge
+Paso 8: Ejecutar prueba desde SendEventLambda
+Paso 9: Validar envio en funciòn ReceiveEvent
+Paso 9: Validar envio en funciòn ReceiveEvent
+Paso 10: Reejecutar cambiando 'morning-delivery' 
+
+--------------------------------------------------------------
+Paso 1: Agregar función Lambda 
+--------------------------------------------------------------
+
+Ir a: Lambda > Functions > Create function 
+			> Function name: "SendEventLambda"
+			> Runtime: Python 3.9
+			> Change default execution role
+				> Use an existing role
+				> "LabRole"
+			> Create function
+			
+	
+--------------------------------------------------------------
+Paso 2: Agregar código Ptython a Lambda
+--------------------------------------------------------------
+Ir a: Lambda > Functions > SendEventLambda >
+     > pesataña "code" y borrar el código 
+	 > Pegar el código de más abajo y hacer DEPLOY
+	 
+------------------------------
+import json
+import boto3
+import datetime
+
+client = boto3.client('events')
+
+def lambda_handler(event, context):
+    
+    response = client.put_events(
+        Entries=[
+            {
+            'Time': datetime.datetime.now(),
+            'Source': 'Lambda Publish',
+            'Resources': [
+             ],
+            'DetailType': 'EB Demo',
+            'Detail': json.dumps(event),
+            'EventBusName': 'arn:aws:events:us-west-2:123456789012:event-bus/eventbus',
+            'TraceHeader': 'testdemo'
+             },
+                ]
+             )
+        
+    return response
+	
+------------------------------
+
+	>  clic en boton Deploy
+	
+	
+--------------------------------------------------------------
+Paso 3: Agregar función Lambda "ReceiveEventLambda"
+--------------------------------------------------------------
+
+Ir a: Lambda > Functions > Create function 
+			> Function name: "ReceiveEventLambda"
+			> Runtime: Python 3.9
+			> Change default execution role
+				> Use an existing role
+				> "LabRole"
+			> Create function
+			
+
+--------------------------------------------------------------
+Paso 4: Agregar código Ptython a "ReceiveEventLambda"
+--------------------------------------------------------------
+Ir a: Lambda > Functions > ReceiveEventLambda >
+     > pesataña "code" y borrar el código 
+	 > Pegar el código de más abajo y guarda cambios. 
+	 
+------------------------------
+import json
+
+def lambda_handler(event, context):
+    print(event)
+    return event 
+
+------------------------------
+	
+
+--------------------------------------------------------------
+Paso 5: Crear Bus de EventBridge
+--------------------------------------------------------------
+
+Ir a: Amazon EventBridge > Event buses > Create event bus
+		> Event bus detail
+		> Name: "CollegeDelivery"
+		> Create
+
+(ignorar si aparece este mensaje)
+"User: arn:.. is not authorized to perform: schemas:ListDiscoverers on resource: arn:aws:schemas:us-east-1:557448372567:/v1/discoverers"
+
+Buscar y copiar el ARN del bus "CollegeDelivery"
+(arn:aws:events:us-east-1:557448372567:event-bus/CollegeDelivery)
+
+--------------------------------------------------------------
+Paso 6: Editar codigo lambda SendEventLambda
+--------------------------------------------------------------
+Ir a: Lambda > Functions > SendEventLambda >
+     > pesataña "code" 
+	 > Edita 'EventBusName' con el ARN del bus  "CollegeDelivery"
+	 > clic en Deploy
+
+--------------------------------------------------------------
+Paso 7: Crear reglas de EventBridge
+--------------------------------------------------------------
+
+Ir a: Amazon EventBridge > Rules > Create rules
+		> Event Bus: seleccionar bus "CollegeDelivery"
+		> Name: "DeliveryType"
+		> Next
+		
+		> Creation Method: "Custom Json"
+		> Event Pattern: 
+		
+		-----------------
+{
+  "detail": {
+    "morning-delivery": ["true"]
+  }
+}
+		-----------------
+	> Next
+	> Target 1:
+		> Select Target:
+			> Lambda Function
+			> Nombre de función: "ReceiveEventLambda"
+			> Next
+			> Create rule
+
+--------------------------------------------------------------
+Paso 8: Ejecutar prueba desde SendEventLambda
+--------------------------------------------------------------
+Ir a: Lambda > Functions > SendEventLambda >
+     > pesataña "Test"
+	 	>  clic en boton Test
+		> Event name: "test"
+		> Modificar código de EventJson por: 
+		
+------------------------------		
+{
+  "name": "taisha",
+  "is-student": "true",
+  "morning-delivery": "true"
+}
+
+------------------------------
+ clic en Save 
+ clic en botón Test (otra vez)
+
+Validar resultado  si es: "HTTPStatusCode": 200
+	 
+--------------------------------------------------------------
+Paso 9: Validar envio en funciòn ReceiveEvent
+--------------------------------------------------------------
+Ir a: Lambda > Functions > ReceiveEventLambda >
+     > pesataña "Monitor"
+	 > clic en botón: "View CloudWatch logs"
+	 
+	 > en CloudWatch 
+	 > "Log groups/aws/lambda/ReceiveEventLambda"
+	 > revisasr el "Log streams" creado
+	 > Buscar código reciente con el sig patrón:
+		> "'detail': {'name': 'taisha', 'is-student': 'true', 'morning-delivery': 'true'}}"
+		
+		
+--------------------------------------------------------------
+Paso 10: Reejecutar cambiando 'morning-delivery' 
+--------------------------------------------------------------
+Ir a: Lambda > Functions > SendEventLambda >
+     > pesataña "Test"
+	 	>  clic en boton Test
+		> con "Edit saved event" marcado
+		> Editar Event JSON	
+		> cambiando "morning-delivery": "false"
+		
+----------------------
+{
+  "name": "taisha",
+  "is-student": "true",
+  "morning-delivery": "false"
+}
+-------------------
+
+     > Clic en"Test"
+
+
+--------------------------------------------------------------
+Paso 11: Validar envio en funciòn ReceiveEvent
+--------------------------------------------------------------
+Ir a: Lambda > Functions > ReceiveEventLambda >
+     > pesataña "Monitor"
+	 > clic en botón: "View CloudWatch logs"
+	 
+	 > en CloudWatch 
+	 > "Log groups/aws/lambda/ReceiveEventLambda"
+	 > revisasr el "Log streams" creado
+	 > Buscar código reciente con el sig patrón:
+		> "'detail': {'name': 'taisha', 'is-student': 'true', 'morning-delivery': 'true'}}"
+
+	> Comprobaremso que los logs no han cambiado -> la regla de filtrado ha funcionado
+--------------------------------------------------------------
+--------------------------------------------------------------

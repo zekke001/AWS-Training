@@ -1,0 +1,105 @@
+AWS Step Functions | Guía rápida de AWS CLI v2
+12 comandos de uso habitual · Ejemplos para Bash / AWS CloudShell
+Región de ejemplo: us-east-1. Sustituye los datos ficticios por los de tu entorno.
+Los ejemplos se consultan por separado y requieren permisos sobre los recursos indicados.
+
+Los ejemplos usan flujos Standard. 
+El rol demo-states debe existir y confiar en states.amazonaws.com. 
+Usa el ARN de ejecución devuelto por start-execution.
+
+--------------------------------------------------------------------
+01. Validar una definición
+Descr: Comprueba la sintaxis de una máquina con un único estado Succeed. Revisa result y diagnostics.
+--------------------------------------------------------------------
+
+aws stepfunctions validate-state-machine-definition --definition '{"StartAt":"Fin","States":{"Fin":{"Type":"Succeed"}}}' --type STANDARD --region us-east-1
+
+
+--------------------------------------------------------------------
+02. Crear una máquina de estados
+Descr: Crea el flujo Standard con la definición y el rol de ejecución indicados.
+--------------------------------------------------------------------
+
+aws stepfunctions create-state-machine --name demo-pedidos --definition '{"StartAt":"Fin","States":{"Fin":{"Type":"Succeed"}}}' --role-arn arn:aws:iam::123456789012:role/demo-states --type STANDARD --region us-east-1
+
+
+--------------------------------------------------------------------
+03. Listar máquinas
+Descr: Muestra nombres y ARN de las máquinas de la región.
+--------------------------------------------------------------------
+
+aws stepfunctions list-state-machines --query 'stateMachines[].[name,stateMachineArn]' --output table --region us-east-1
+
+
+--------------------------------------------------------------------
+04. Consultar una máquina
+Descr: Devuelve la definición y configuración de la máquina seleccionada.
+--------------------------------------------------------------------
+
+aws stepfunctions describe-state-machine --state-machine-arn arn:aws:states:us-east-1:123456789012:stateMachine:demo-pedidos --region us-east-1
+
+
+--------------------------------------------------------------------
+05. Actualizar el flujo
+Descr: Añade una espera de 30 segundos antes del estado final en las nuevas ejecuciones.
+--------------------------------------------------------------------
+
+aws stepfunctions update-state-machine --state-machine-arn arn:aws:states:us-east-1:123456789012:stateMachine:demo-pedidos --definition '{"StartAt":"Esperar","States":{"Esperar":{"Type":"Wait","Seconds":30,"Next":"Fin"},"Fin":{"Type":"Succeed"}}}' --region us-east-1
+
+
+--------------------------------------------------------------------
+06. Iniciar una ejecución
+Descr: Ejecuta el flujo con un pedido de prueba. Usa un nombre nuevo para cada prueba independiente.
+--------------------------------------------------------------------
+
+aws stepfunctions start-execution --state-machine-arn arn:aws:states:us-east-1:123456789012:stateMachine:demo-pedidos --name prueba-001 --input '{"pedido":"P-1001"}' --region us-east-1
+
+--------------------------------------------------------------------
+07. Listar ejecuciones
+Descr: Muestra las ejecuciones del flujo que finalizaron correctamente.
+--------------------------------------------------------------------
+
+aws stepfunctions list-executions --state-machine-arn arn:aws:states:us-east-1:123456789012:stateMachine:demo-pedidos --status-filter SUCCEEDED --region us-east-1
+
+
+--------------------------------------------------------------------
+08. Consultar el resultado
+Descr: Muestra el estado y la salida de una ejecución concreta.
+--------------------------------------------------------------------
+
+aws stepfunctions describe-execution --execution-arn arn:aws:states:us-east-1:123456789012:execution:demo-pedidos:prueba-001 --query '[status,output]' --region us-east-1
+
+
+--------------------------------------------------------------------
+09. Revisar el historial
+Descr: Muestra primero las transiciones más recientes de la ejecución.
+--------------------------------------------------------------------
+
+aws stepfunctions get-execution-history --execution-arn arn:aws:states:us-east-1:123456789012:execution:demo-pedidos:prueba-001 --reverse-order --region us-east-1
+
+
+--------------------------------------------------------------------
+10. Detener una ejecución
+Descr: Interrumpe una ejecución que siga en curso y registra el motivo.
+--------------------------------------------------------------------
+
+aws stepfunctions stop-execution --execution-arn arn:aws:states:us-east-1:123456789012:execution:demo-pedidos:prueba-001 --cause 'Fin de la prueba' --region us-east-1
+
+
+--------------------------------------------------------------------
+11. Etiquetar la máquina
+Descr: Asocia el flujo con el entorno de formación.
+--------------------------------------------------------------------
+
+aws stepfunctions tag-resource --resource-arn arn:aws:states:us-east-1:123456789012:stateMachine:demo-pedidos --tags key=Entorno,value=Aula --region us-east-1
+
+
+--------------------------------------------------------------------
+12. Eliminar la máquina
+Descr: Solicita la eliminación de la máquina de estados.
+--------------------------------------------------------------------
+
+aws stepfunctions delete-state-machine --state-machine-arn arn:aws:states:us-east-1:123456789012:stateMachine:demo-pedidos --region us-east-1
+
+Referencia oficial de AWS CLI v2
+https://docs.aws.amazon.com/cli/latest/reference/stepfunctions/index.html

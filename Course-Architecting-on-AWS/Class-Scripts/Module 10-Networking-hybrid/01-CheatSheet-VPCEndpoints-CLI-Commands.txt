@@ -1,0 +1,93 @@
+VPC Endpoints | Guía rápida de AWS CLI v2
+12 comandos de uso habitual · Ejemplos para Bash / AWS CloudShell
+Región de ejemplo: us-east-1. Sustituye los datos ficticios por los de tu entorno.
+Los ejemplos se consultan por separado y requieren permisos sobre los recursos indicados.
+
+Los ejemplos distinguen el endpoint Gateway de S3 y el de tipo Interface de Systems Manager (ssm). Para el segundo, usa subredes de zonas compatibles y un grupo que permita HTTPS desde los clientes.
+
+--------------------------------------------------------------------
+01. Buscar servicios compatibles
+Descr: Muestra los tipos de endpoint admitidos por el servicio S3 de la región.
+--------------------------------------------------------------------
+
+aws ec2 describe-vpc-endpoint-services --service-names com.amazonaws.us-east-1.s3 --query 'ServiceDetails[].ServiceType' --region us-east-1
+
+--------------------------------------------------------------------
+02. Verificar DNS de la VPC
+Descr: Consulta si está habilitada la resolución DNS en la VPC. El DNS privado requiere también enableDnsHostnames.
+--------------------------------------------------------------------
+
+aws ec2 describe-vpc-attribute --vpc-id vpc-0123456789abcdef0 --attribute enableDnsSupport --region us-east-1
+
+--------------------------------------------------------------------
+03. Identificar tablas de rutas
+Descr: Encuentra las tablas candidatas para asociar al endpoint Gateway de S3.
+--------------------------------------------------------------------
+
+aws ec2 describe-route-tables --filters Name=vpc-id,Values=vpc-0123456789abcdef0 --query 'RouteTables[].[RouteTableId,Associations[].SubnetId]' --region us-east-1
+
+--------------------------------------------------------------------
+04. Crear un endpoint Gateway de S3
+Descr: Asocia el endpoint a la tabla indicada. AWS añade la ruta hacia la lista de prefijos de S3.
+--------------------------------------------------------------------
+
+aws ec2 create-vpc-endpoint --vpc-id vpc-0123456789abcdef0 --vpc-endpoint-type Gateway --service-name com.amazonaws.us-east-1.s3 --route-table-ids rtb-0123456789abcdef0 --region us-east-1
+
+--------------------------------------------------------------------
+05. Localizar endpoints de la VPC
+Descr: Muestra el ID, tipo, servicio y estado para identificar cada endpoint.
+--------------------------------------------------------------------
+
+aws ec2 describe-vpc-endpoints --filters Name=vpc-id,Values=vpc-0123456789abcdef0 --query 'VpcEndpoints[].[VpcEndpointId,VpcEndpointType,ServiceName,State]' --output table --region us-east-1
+
+--------------------------------------------------------------------
+06. Revisar solicitudes de conexión PrivateLink
+Descr: Desde la cuenta que publica un servicio de endpoints, busca las conexiones pendientes de aceptación.
+--------------------------------------------------------------------
+
+aws ec2 describe-vpc-endpoint-connections --filters Name=vpc-endpoint-state,Values=pendingAcceptance --region us-east-1
+
+--------------------------------------------------------------------
+07. Etiquetar el endpoint
+Descr: Identifica el endpoint Gateway con el nombre demo-s3.
+--------------------------------------------------------------------
+
+aws ec2 create-tags --resources vpce-0123456789abcdef0 --tags Key=Name,Value=demo-s3 --region us-east-1
+
+--------------------------------------------------------------------
+08. Añadir otra tabla al Gateway
+Descr: Extiende el acceso privado a S3 a las subredes que utilizan la segunda tabla.
+--------------------------------------------------------------------
+
+aws ec2 modify-vpc-endpoint --vpc-endpoint-id vpce-0123456789abcdef0 --add-route-table-ids rtb-0fedcba9876543210 --region us-east-1
+
+--------------------------------------------------------------------
+09. Consultar el prefijo regional de S3
+Descr: Localiza la lista de prefijos administrada por AWS que aparece como destino en la ruta.
+--------------------------------------------------------------------
+
+aws ec2 describe-managed-prefix-lists --filters Name=prefix-list-name,Values=com.amazonaws.us-east-1.s3 --region us-east-1
+
+--------------------------------------------------------------------
+10. Revisar el acceso HTTPS de un endpoint Interface
+Descr: Muestra las reglas de entrada del grupo asociado a un endpoint Interface existente de SSM. Comprueba el puerto TCP 443 y los orígenes permitidos.
+--------------------------------------------------------------------
+
+aws ec2 describe-security-groups --group-ids sg-0123456789abcdef0 --query 'SecurityGroups[].IpPermissions' --region us-east-1
+
+--------------------------------------------------------------------
+11. Inspeccionar las interfaces del endpoint
+Descr: Muestra las IP privadas y subredes. Usa los NetworkInterfaceIds del endpoint Interface.
+--------------------------------------------------------------------
+
+aws ec2 describe-network-interfaces --network-interface-ids eni-0123456789abcdef0 --query 'NetworkInterfaces[].[PrivateIpAddress,SubnetId]' --output table --region us-east-1
+
+--------------------------------------------------------------------
+12. Eliminar un endpoint
+Descr: Elimina el endpoint indicado. Las conexiones que dependen de él pierden esa vía de acceso.
+--------------------------------------------------------------------
+
+aws ec2 delete-vpc-endpoints --vpc-endpoint-ids vpce-0123456789abcdef0 --region us-east-1
+
+Referencia oficial de AWS CLI v2
+https://docs.aws.amazon.com/cli/latest/reference/ec2/index.html

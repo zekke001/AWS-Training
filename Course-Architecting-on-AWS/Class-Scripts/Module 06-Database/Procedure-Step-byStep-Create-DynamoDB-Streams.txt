@@ -1,0 +1,212 @@
+-------------------------------------------------------------
+
+-- Procedimiento:  Creación de Eventos con DynamoDB Streams
+-- Ejemplo de implementación de lanzamiento de eventos en base a 
+-- a cambios en una tabla DynamoDB
+
+------------------------------------------------------------
+
+------------------------------------------------------------
+Paso 1: Crear tabla DynamoDb
+------------------------------------------------------------
+
+Ir a: 
+DynamoDB > Tables > Create table
+
+Table name 
+	xxxx-books
+
+Partition key:
+	author  (string)
+
+Sort key - optional:
+	bookTitle  (string)
+
+clic en: "Create Table"
+
+------------------------------------------------------------
+Paso 2: Actualizar configuración de la tabla
+------------------------------------------------------------
+Ir a: 
+DynamoDB > Tables > Update Settings:
+
+Ir a: 
+DynamoDB > Tables > "xxxx-books"
+	
+
+Ir a solapa "Export and Streams"
+	DynamoDB stream details = (activar)
+
+Seleccionar: 	"New and old images"
+		        (Both the new and old images of the changed item)
+		
+
+Seleccionar:   "Turn on stream"
+
+en "DynamoDB stream details" buscar y guardar: 
+
+	Latest stream ARN:  ej: ( arn:aws:dynamodb:us-east-1:533267059..... ) 
+	
+	                          arn:aws:dynamodb:us-east-1:533267059604:table/creta-books/stream/2024-06-11T15:47:41.373
+
+------------------------------------------------------------
+Paso: 3 Crear trigger y función Lambda:
+------------------------------------------------------------
+Seleccionar sección :  Trigger (0)
+			"Create a trigger"
+
+AWS Lambda function details: 
+		"Create new"
+
+
+Function name: 
+	xxxx-books_dynamodb_stream
+
+Runtime: 
+	Python 3.9
+
+Change default execution role:
+	Create a new role with basic Lambda permissions
+	
+
+Seleccionar: "Crear Función"
+
+------------------------------------------------------------
+Paso: 4 Modificar la función:
+------------------------------------------------------------
+agregar la línea señalada al código de la función:
+
+
+import json
+
+def lambda_handler(event, context):
+    # TODO implement
+     print(event)     <---------------- agregar esto: "print(event)"
+    return {
+        'statusCode': 200,
+        'body': json.dumps('Hello from Lambda!')
+    }
+
+
+
+Clic en "Deploy"
+
+------------------------------------------------------------
+Paso: 5 editar permisos rol de Lambda:
+------------------------------------------------------------
+En el menu:  Lambda > Functions > xxxx_books_dynamodb_stream:
+
+ir a solapa "Permissions"
+	Role name:
+	Hacer clic en: "xxxx_books_dynamodb_stream-role-xxxxxxxx"
+	Hacer clic en: el nombre de la política "AWSLambdaBasicExecutionRole-ab3....."
+
+	Editar permisos: 
+	copiar y pegar la política de más abajo, modificando parámetros:
+	
+    * Cambiar "/lambda/tetris-test-stream"  por "/lambda/ELNOMBRE-DE-TU-FUNCIÓN-LAMBDA"
+	
+	
+	* Cambiar:  "Resource"...  con EL ARN de su stream de Dynamodb
+	
+	
+	-------------------------------------------------
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Sid": "VisualEditor0",
+            "Effect": "Allow",
+            "Action": "dynamodb:ListStreams",
+            "Resource": "*"
+        },
+        {
+            "Sid": "VisualEditor1",
+            "Effect": "Allow",
+            "Action": [
+                "dynamodb:GetShardIterator",
+                "dynamodb:DescribeStream",
+                "logs:CreateLogGroup",
+                "dynamodb:GetRecords"
+            ],
+            "Resource": [
+                "arn:aws:logs:us-east-1:533267059604:*",
+                "arn:aws:dynamodb:us-east-1:533267059604:table/test-stream/stream/2024-06-12T16:07:10.063"
+            ]
+        },
+        {
+            "Sid": "VisualEditor2",
+            "Effect": "Allow",
+            "Action": [
+                "logs:CreateLogStream",
+                "logs:PutLogEvents"
+            ],
+            "Resource": "arn:aws:logs:us-east-1:533267059604:log-group:/aws/lambda/(CAMBIA-POR-ARN-DE-SU-STREAM):*"
+        }
+    ]
+}
+	
+	--------------------------------------------------
+	
+------------------------------------------------------------
+Paso: 6 - Volver a pagina de create trigger 
+------------------------------------------------------------
+volver a la pagina abierta de:  "Create Trigger" de dynamo 
+y seleccionar la función Lambda que acabamos de crear y guardar cambios. 
+
+DynamoDB > Tables > "xxxx-books"
+	
+
+Ir a solapa "Export and Streams"
+	Trigger:
+	Create trigger: 
+		marcar la función: "xxx-books_dynamodb_stream"
+			
+------------------------------------------------------------
+Paso: 7  Agregar datos a la tabla Dynamo y guardar
+------------------------------------------------------------
+
+------------------------------------------------------------
+Paso: 8 Rivisar los logs de la función Lambda:
+------------------------------------------------------------
+
+En el menu:  Lambda > Functions > xxxx_books_dynamodb_stream:
+ir a solapa "Monitor"
+	Hacer clic en "View CloudWatchLogs"
+
+CloudWatch > Log groups > "/aws/lambda/xxxx_books_dynamodb_stream"
+
+Revisar el log Stream creado (Tercera fila)
+
+
+------------------------------------------------------------
+
+	
+
+
+
+
+
+
+
+
+
+
+	
+
+
+
+
+
+
+
+
+
+
+	
+
+
+
+
+3) 
+----------------------

@@ -1,0 +1,267 @@
+------------------------------------------------------------
+
+-- Procedimiento Elastic File System (EFS) para:
+-- Crear EFS
+-- Relacionarlo a una VPC
+-- montarlo
+--  Validar que es accesible desde ec2
+
+------------------------------------------------------------
+
+------------------------------------------------------------
+Paso 1: Crear dos security groups: (Consola de VPC)
+------------------------------------------------------------
+
+Security Group "xxx-webserver-efs-sg"
+------------------------------------
+	> ec2 > Security Groups:
+	
+	> "Create new Security Group"
+	
+	> "Security group name" 
+		> poner "xxx-webserver-efs-sg"
+		
+	> "Create security group"
+	
+	> Edit inbound rules
+	> Type SSH - TCP - 22 - Custom - "Anywhere ipv4"
+	Guardar
+
+Security Group ""xxx-filesystem-efs-sg"
+--------------------------------------
+	> ec2 > Security Groups:
+	
+	> "Create new Security Group"
+	
+	> "Security group name" 
+		> poner "xxx-filesystem-efs-sg"
+		
+	> "Create security group"
+	
+	> Edit inbound rules
+	> Type NFS - TCP - 2049 - Custom -  "xxx-webserver-efs-sg"
+	Guardar
+
+------------------------------------------------------------
+Paso 2: Crear nuevo FileSistem (Consola de EFS)
+------------------------------------------------------------
+
+Ir a: Amazon EFS > File systems:
+	> Create file system
+
+Definir: "Name - optional" > "XXX-FS"
+
+	> "Virtual Private Cloud (VPC)"  > "Default VPC"
+	
+	> clic en "Customize"
+	
+	> "authomatic Backups"          = (disabled)
+	
+	> Transition into Infrequent Access (IA) = "None"
+	
+	> "Enable encryption of data at rest" (desmarcar)
+	
+	> Clic en "Next"
+	
+En "Step 2": > Network access" > Mount Targets:
+
+Quitar zonas de disponibilidad": 1c, 1d, 1e, 1f, 1g
+
+	> dejar solo las zonas 1a y 1
+	
+	> Quitar el grupo de seguridad existente
+	
+	Reemplazar por "xxx-filesystem-efs-sg"
+	
+	> Clic en "Next"
+	
+	> Review and create
+	
+	> Clic en "Next"
+	
+	> Clic en "Create"
+	
+------------------------------------------------------------
+Paso 3: copiar comandos de montaje de efs
+------------------------------------------------------------
+
+ ir a: Amazon EFS > File systems > (su FS)
+ 
+	> clic en "Attach"
+	
+	> copiar "Using the EFS mount helper" a un notepad
+
+	ej. (sudo mount -t efs -o tls fs-02bbdb850d2b43e14:/ efs)
+
+------------------------------------------------------------
+Paso 4: Crear instancia de ec2:  "xxx-uno"
+------------------------------------------------------------
+Crear instancia linux de ec2 con:
+
+> Vpc "Default"
+>  en subnet: "xx-xxxx-1a"
+> Auto-assign public IP:  "Enabled"
+
+> "Select existing security group"
+	> "default"
+	
+	
+	> Advanced details  Info
+			> Iam Instance profile > "LabInstanceProfile"
+
+				> "Launch instance"
+
+------------------------------------------------------------
+Paso 5: conectarse por SSH a instancia "xxxx-uno" 
+Ejecutar comando 
+(instala utilidades efs)
+------------------------------------------------------------
+
+sudo yum install -y amazon-efs-utils
+
+sudo mkdir /efs
+
+------------------------------------------------------------
+Paso 6: (usar comando de  montaje antes copiado)
+------------------------------------------------------------
+
+
+sudo mount -t efs -o tls fs-02faadc55272a8e1f:/ /efs
+
+(COMPROBAR QUE SE AGREGA EL SEGUNDO "/" A -> "/ /efs" )
+
+------------------------------------------------------------
+Paso 7: Revisar puntos de montaje
+------------------------------------------------------------
+df - h
+
+------------------------------------------------------------
+Paso 8: Validar resultadoe esperados
+------------------------------------------------------------
+......
+127.0.0.1:/     8.0E     0  8.0E   0% /efs
+
+------------------------------------------------------------
+Paso 9: Crear directorio dentro del FS
+------------------------------------------------------------
+cd /efs
+sudo mkdir prueba
+
+------------------------------------------------------------
+Paso 10: Cambiamos permisos del directorio:
+------------------------------------------------------------
+
+sudo chown ec2-user prueba
+
+#-- si da error, tenemos que cambiar los permsos al directorio
+#-- cambiamos permisos a dir prueba
+
+sudo chmod 777 prueba
+
+------------------------------------------------------------
+Paso 11: moverse al directorio "prueba"
+------------------------------------------------------------
+
+cd prueba
+
+#-- creamos un fichero de texto
+sudo touch hola2.txt
+
+------------------------------------------------------------
+Paso 12: Crear instancia de ec2:  "xxx-dos"
+------------------------------------------------------------
+> Vpc "Default"
+>  en subnet: "xx-xxxx-1a"
+> Auto-assign public IP:  "Enabled"
+
+> "Select existing security group"
+	> "default"
+
+> "Launch instance"
+
+------------------------------------------------------------
+Paso 13: Instalar utilidades en "xxx-dos"
+------------------------------------------------------------
+
+sudo yum install -y amazon-efs-utils
+
+sudo mkdir /efs
+
+------------------------------------------------------------
+Paso 14: Montar fs en "xxx-dos" 
+------------------------------------------------------------
+sudo mount -t efs -o tls fs-02faadc55272a8e1f:/ /efs
+
+
+(COMPROBAR QUE SE AGREGA EL SEGUNDO "/" A -> "/ /efs" )
+
+
+--------------------------------------------------------------------
+Paso 15: Comprobación final 
+entrar a directorio efs y buscar el directorio y fichero creado antes
+---------------------------------------------------------------------
+
+cd /efs/prueba
+
+sh-5.2$ ls -lrt
+
+-rw-r--r--. 1 root root 5 Jun  7 14:31 miarchivo.txt
+
+sh-5.2$
+
+------------------------------------------------------------
+Paso 16: desmontar la unidad del directorio /efs
+------------------------------------------------------------
+
+sudo umount -l /efs
+
+------------------------------------------------------------
+Paso 17: borrar el directorio /efs
+------------------------------------------------------------
+
+sudo rmdir /efs
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

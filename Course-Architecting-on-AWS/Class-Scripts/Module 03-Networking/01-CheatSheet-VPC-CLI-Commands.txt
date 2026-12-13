@@ -1,0 +1,93 @@
+Amazon VPC | Guía rápida de AWS CLI v2
+12 comandos de uso habitual · Ejemplos para Bash / AWS CloudShell
+Región de ejemplo: us-east-1. Sustituye los datos ficticios por los de tu entorno.
+Los ejemplos se consultan por separado y requieren permisos sobre los recursos indicados.
+
+Cambia los identificadores por los devueltos en tu cuenta. Para la salida a Internet del ejemplo, la tabla debe pertenecer a la VPC y el gateway debe estar asociado a ella.
+
+--------------------------------------------------------------------
+01. Listar VPC
+Descr: Muestra los identificadores y bloques IPv4 de las VPC de la región.
+--------------------------------------------------------------------
+
+aws ec2 describe-vpcs --query 'Vpcs[].[VpcId,CidrBlock]' --output table --region us-east-1
+
+--------------------------------------------------------------------
+02. Crear una VPC
+Descr: Reserva el bloque 10.20.0.0/16 y asigna un nombre a la VPC.
+--------------------------------------------------------------------
+
+aws ec2 create-vpc --cidr-block 10.20.0.0/16 --tag-specifications 'ResourceType=vpc,Tags=[{Key=Name,Value=demo-red}]' --region us-east-1
+
+--------------------------------------------------------------------
+03. Activar nombres DNS
+Descr: Habilita nombres de host DNS para la VPC. Requiere que enableDnsSupport esté activo.
+--------------------------------------------------------------------
+
+aws ec2 modify-vpc-attribute --vpc-id vpc-0123456789abcdef0 --enable-dns-hostnames Value=true --region us-east-1
+
+--------------------------------------------------------------------
+04. Crear una subred
+Descr: Crea una subred /24 dentro de la VPC en una zona de disponibilidad.
+--------------------------------------------------------------------
+
+aws ec2 create-subnet --vpc-id vpc-0123456789abcdef0 --cidr-block 10.20.1.0/24 --availability-zone us-east-1a --region us-east-1
+
+--------------------------------------------------------------------
+05. Listar subredes
+Descr: Filtra las subredes de la VPC y muestra sus zonas y bloques IPv4.
+--------------------------------------------------------------------
+
+aws ec2 describe-subnets --filters Name=vpc-id,Values=vpc-0123456789abcdef0 --query 'Subnets[].[SubnetId,AvailabilityZone,CidrBlock]' --output table --region us-east-1
+
+--------------------------------------------------------------------
+06. Crear un gateway de Internet
+Descr: Crea el gateway regional que se asociará a la VPC.
+--------------------------------------------------------------------
+
+aws ec2 create-internet-gateway --tag-specifications 'ResourceType=internet-gateway,Tags=[{Key=Name,Value=demo-igw}]' --region us-east-1
+
+--------------------------------------------------------------------
+07. Conectar el gateway
+Descr: Asocia el gateway de Internet con la VPC.
+--------------------------------------------------------------------
+
+aws ec2 attach-internet-gateway --internet-gateway-id igw-0123456789abcdef0 --vpc-id vpc-0123456789abcdef0 --region us-east-1
+
+--------------------------------------------------------------------
+08. Crear una tabla de rutas
+Descr: Crea una tabla personalizada dentro de la VPC.
+--------------------------------------------------------------------
+
+aws ec2 create-route-table --vpc-id vpc-0123456789abcdef0 --region us-east-1
+
+--------------------------------------------------------------------
+09. Añadir una ruta de Internet
+Descr: Dirige el tráfico IPv4 sin una ruta más específica hacia el gateway.
+--------------------------------------------------------------------
+
+aws ec2 create-route --route-table-id rtb-0123456789abcdef0 --destination-cidr-block 0.0.0.0/0 --gateway-id igw-0123456789abcdef0 --region us-east-1
+
+--------------------------------------------------------------------
+10. Asociar la tabla a la subred
+Descr: Asigna la tabla personalizada a una subred que usaba implícitamente la tabla principal.
+--------------------------------------------------------------------
+
+aws ec2 associate-route-table --route-table-id rtb-0123456789abcdef0 --subnet-id subnet-0123456789abcdef0 --region us-east-1
+
+--------------------------------------------------------------------
+11. Revisar las rutas
+Descr: Muestra destinos y salidas configurados en la tabla de la VPC.
+--------------------------------------------------------------------
+
+aws ec2 describe-route-tables --route-table-ids rtb-0123456789abcdef0 --query 'RouteTables[].Routes' --region us-east-1
+
+--------------------------------------------------------------------
+12. Consultar grupos de seguridad
+Descr: Enumera los grupos de seguridad asociados con la VPC.
+--------------------------------------------------------------------
+
+aws ec2 describe-security-groups --filters Name=vpc-id,Values=vpc-0123456789abcdef0 --query 'SecurityGroups[].[GroupId,GroupName]' --output table --region us-east-1
+
+Referencia oficial de AWS CLI v2
+https://docs.aws.amazon.com/cli/latest/reference/ec2/index.html

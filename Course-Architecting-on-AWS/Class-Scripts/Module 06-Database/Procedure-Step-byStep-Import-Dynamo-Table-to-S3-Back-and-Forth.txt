@@ -1,0 +1,126 @@
+--------------------------------------------------------------
+-- ***********************************************************
+
+-- Procedure Step by Step 
+-- Import Dynamo Table to S3
+
+-- ***********************************************************
+
+------------------------------------------------------------
+Paso 1: Exportar una tabla DynamoDb
+------------------------------------------------------------
+
+Ir a: 
+DynamoDB > Tables > Create table
+
+	> Pestaña > Exports and Streams 
+			> Export to s3 
+					> clic en Export to S3
+					
+					> si aparece el mensaje: 
+						"Turn on point-in-time recovery (PITR)"
+						> hacer clic en "Turn on PITR"
+						
+					> elegir bucket de destino:
+							> s3://tetris-origen-333 (elegir uno propio)
+							
+					> S3 bucket owner
+					> This AWS account (533267059604) (Marcado)
+					
+					> Export settings:
+					> Full export (Marcado)
+					
+					> Export from a specific point in time
+						> Current time (Marcado)
+					
+					> Additional settings:
+						> Exported file format
+						> DynamoDB JSON
+						
+					> Encryption key type:
+						> Amazon S3 key (SSE-S3) (Marcado)
+					
+					> clic en "Export"
+									
+				
+------------------------------------------------------------
+Paso 2: Validar el estado de la exportación (finalizado) 
+------------------------------------------------------------
+
+s3://tetris-origen-333 	Exporting... 
+
+------------------------------------------------------------
+Paso: 3 Validar los contenidos del bucket de destino 
+------------------------------------------------------------
+
+Amazon S3 > Buckets > tetris-origen-333 
+                 > AWSDynamoDB 
+				       > 01718142258080-c3bd068a
+					   
+------------------------------------------------------------
+Paso: 4 se crearán los siguientes ficheros 
+------------------------------------------------------------
+
+_started	       	
+manifest-files.json	
+manifest-files.md5	
+manifest-summary.json	
+manifest-summary.md5	
+
+
+------------------------------------------------------------
+Paso: 5 Importar tabala de Dynamo desde S3
+------------------------------------------------------------
+
+Ir a: DynamoDB > Imports from S3
+> Clic en botón  "Imports from S3"
+		> Import details
+			> Source S3 URL 
+			> (ingresar la ruta al directorio raiz donde hemos hecho el export)
+			>  ej: s3://eoc-pruebas
+			
+			> S3 bucket owner 
+				> This AWS account (533267059604) (Marcado)
+				
+				> Import file compression 
+					> GZIP
+					
+					> Import file format 
+						> DynamoDB JSON (Marcado)
+					> Next
+					
+					ingresar un nuevo nombre de tabla de destino
+					> Table name: "SalemMusica-desde-s3"
+					
+					> Partition key
+					(se deberá meter el mismo nombre de partition key que tiene la
+ 					 tabla de origen que se exportó)
+					> Partition key : (por ejemplo) "Artist"
+					> Next
+					> Next
+					> Import
+													
+------------------------------------------------------------
+Paso: 5 validar resultados de la ejecución
+------------------------------------------------------------
+
+(incluso aunque el proceso dé error creará la tabla)
+ validar en ls tablas de dynamodb si ha aparecido una nueva tabla
+	
+
+
+
+
+
+
+
+
+
+
+	
+
+
+
+
+3) 
+----------------------

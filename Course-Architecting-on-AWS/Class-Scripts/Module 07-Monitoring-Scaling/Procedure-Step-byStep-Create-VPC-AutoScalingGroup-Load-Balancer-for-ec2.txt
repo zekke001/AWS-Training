@@ -1,0 +1,286 @@
+
+----------------------------------------------------------------
+--**************************************************************
+-- Procedimiento Vpc en Alta disp, con Auto-escalado y balanceo de carga
+
+--Procedimiento:  Crearemos un sistema con: 
+				  Una Nueva VPC 
+				  Grupo de Seguridad
+				  Launch Template
+				  Auto-Scaling Group
+				  Target group
+				  Application Load Balancer
+				  
+				  1) Se lanzarán instancias relacionadas al ALB
+				  2) se las someterá a stress
+				  3) Se validará el funcionamiento del ALB y el ASG
+				  
+
+----------------------------------------------------------------
+--**************************************************************
+
+
+
+
+
+***********************************************
+Anexos: 
+***********************************************
+
+-----------------------------------------------
+Anexo 1: Instalar stress enlas instancias
+-----------------------------------------------
+sudo yum install stress -y
+
+-----------------------------------------------
+Anexo 2:  Launch the stress test in the background 
+  (for 900 seconds in that example)
+------------------------------------------------------
+sudo stress --cpu 8 --timeout 1600 &
+
+-----------------------------------------------
+Anexo 3:  Check the stress test processes with the top command
+-------------------------------------------------------
+top
+
+-----------------------------------------------
+Anexo 4:  Manually stop the stress test (if needed)
+------------------------------------------------------
+sudo killall stress
+
+
+-----------------------------------------------
+Anexo 4:  User data:
+------------------------------------------------------ 
+
+***********************************************
+Fin Anexos
+***********************************************
+
+--------------------------------------------------------------
+Paso 0: Crearemos una VPC CON EL Rango CIDR  10.0.0.0/16
+        si este rango se encuentra ocupado en su cuenta
+		deberá utilizar otro 
+--------------------------------------------------------------
+	
+--------------------------------------------------------------
+Paso 1: Crear una VPC con "VPC and More"
+--------------------------------------------------------------
+	
+	Nombre: "VPC-alta-disp"
+	Rango CIDR  192.168.0.0/24
+	Zonas de disponibilidad: 2 ("xx-xxxx-1a" "xx-xxxx-1b" )
+	Subnets Publica: 2
+	Subnets Privada: 0
+	Nat Gateways   : 0
+	VPC Endpoints  : 0
+
+--------------------------------------------------------------	
+Paso 2:	Crear Gupo de seguridad "alta-disp-web-sg"
+--------------------------------------------------------------	
+
+	Name         : "alta-disp-web-sg"
+	Description  : "alta-disp-web-sg"
+	VPC          : "VPC-alta-disp"
+	
+	Inbound Rules: 
+				  > Add rules:
+					> Type      : SSH
+					> Protocol  : TCP
+					> Port      : 22
+					> Source	: Anywhere ipv4
+					
+				> Add rules:
+					> Type      : HTTP
+					> Protocol  : TCP
+					> Port      : 80
+					> Source	: Anywhere ipv4
+					
+				> Add rules:
+					> Type      : All icmp ipv4
+					> Protocol  : ICMP
+					> Port      : all
+					> Source	: Anywhere ipv4
+
+
+--------------------------------------------------------------	
+Paso 3:	Crear Launch Template
+--------------------------------------------------------------
+	
+Ir a: EC2 >  Launch templates > Create launch template
+
+		> Launch template name - required: "alta-disp-LT"
+		> Template version description: "1"
+		
+		>  definir settings de instancia Linux tipo: 
+			> AMI "Amazon linux 2023" (la por defecto)
+			
+			
+			> Instance Type: t2micro
+			> Sin Keypair
+						
+			> Network settings > Subnet : (Don't include in LT)
+			
+			> Select existing security group (marcado) 
+				> "alta-disp-sg"
+				
+			> Advanced network configuration 
+				> Network interface 1
+							> Auto-assign public IP: Enable (IMPORTANTE !!!)
+			
+			> Con Role Profile: "LabInstanceProfile"
+			> con UserData ->
+			
+#-----------
+
+#!/bin/bash
+# To connect to your EC2 instance and install the Apache web server with PHP
+yum update -y
+yum install -y httpd php8.1
+systemctl enable httpd.service
+systemctl start httpd
+cd /var/www/html
+wget  https://us-west-2-tcprod.s3.amazonaws.com/courses/ILT-TF-200-ARCHIT/v7.6.1.prod-4353643b/lab-2-VPC/scripts/instanceData.zip
+unzip instanceData.zip
+
+#-----------
+			
+			> Create launch template
+			
+--------------------------------------------------------------	
+Paso 4:	Crear Autoscsaling Group (ASG)
+--------------------------------------------------------------	
+
+Ir a: EC2 >  Auto scaling group > Create Auto scaling group
+
+	> Auto Scaling group name: "alta-disp-asg"
+	> Launch template: "alta-disp-LT"
+	> Next
+	
+	> Network > VPC > "alta-disp-VPC"
+	> Availability Zones and subnets:
+				> "xx-xxxx-1a" y "xx-xxxx-1b"
+	> Next
+	
+	> Load balancing > No load balancer
+	
+	
+	> Additional settings > Monitoring
+		> Enable group metrics collection within CloudWatch (Marcado) 
+	> Next
+
+	> Group size: 
+			> Desired capacity:     2
+			> Min desired capacity: 2
+			> Max desired capacity: 4
+		
+	> Automatic scaling - optional
+		> Target tracking scaling policy (Marcado)
+		> Scaling policy name: "alta-disp-TP"
+		> Metric type: Average CPU utilization
+		> Target value: 40
+		> Next
+		> Add tags - optional
+			> Key:   "Name"
+			> Value: "Vengo de ASG"
+			> Next
+			> Create Auto Scaling group
+
+
+
+--------------------------------------------------------------	
+Paso 5: Crear Target Group
+--------------------------------------------------------------	
+Ir a: EC2 > Target groups > Create target group:
+
+	> Choose a target type; 
+			> Instances
+			> Target group name: "alta-disp-TG"
+			> VPC > "alta-disp-VPC"
+			> Next
+			
+		Register targets: 
+			> Available instances (2) (Seleccionar Instancias)
+			> clic en: Include as pending below
+			> Create target group
+
+--------------------------------------------------------------	
+Paso 6: Crear Application Load Balancer
+--------------------------------------------------------------	
+	Ir a: EC2 > Load balancers > Compare and select load balancer type:
+	
+	> Load balancer types: Application Load Balancer  > Create:
+	> Load balancer name: "alta-disp-alb"
+	> VPC "VPC-alta-disp"
+	> Mapping: 
+		> us-east-1a (use1-az4)
+		> us-east-1b (use1-az6)
+		
+	> Security groups: 
+		> Quitar default
+		> seleecionar alta-disp-web-sg"
+	
+	> Listeners and routing
+		> Default action > "alta-disp-tg"
+		> Create load balancer
+		
+		(esperar as que el ALB pase a estado "Available")
+		
+		Copiar el DNS de el balanceador y pegarlo en la url de un navegador 
+		comprobar si el balanceador carga las páginas de inicio de las instancias
+
+
+--------------------------------------------------------------	
+Paso 7: Actualizar info de ALB en AutoScaling Group
+--------------------------------------------------------------		
+ir a: EC2> Auto Scaling groups > alta-disp-asg
+		> Details
+			> Load balancing
+				> Edit
+				> Application, Network or Gateway Load Balancer target groups  (Marcado)
+				> select target group (el que creamos)
+				
+	
+--------------------------------------------------------------	
+Paso 8: Validar monitor de ec2
+--------------------------------------------------------------	
+ Comprobar que se despliegan instancias automáticamente
+ 
+ Una vez en estado "Avaliable" Terminar la0s dos instancias 
+ y comprobar los cambios
+
+-------------------------------------------------------------	
+Paso 9:	Agregar "stress" a las dos instancias 
+-------------------------------------------------------------	
+
+sudo yum install stress -y
+
+sudo stress --cpu 8 --timeout 900 &
+
+#(volver a ejecutar stress  una segunda vez)
+
+sudo stress --cpu 8 --timeout 900 &
+
+Esperar 5 min y comprobar cambios en monitor de procesos
+
+-------------------------------------------------------------	
+Paso 10:	Comprobar acceso web 
+-------------------------------------------------------------
+
+> Url > Public IPv4 address
+
+> Comporbar que se crean nuevas instancias en respueta 
+  a el bloqueo de las instancias en alto uso de cpu
+
+-----------------------------------------------
+Paso 11:  parar procesos de stress en curso
+------------------------------------------------------
+sudo killall stress
+
+--------------------------------------------------------------	
+**************************************************************
+
+			
+	
+	
+	

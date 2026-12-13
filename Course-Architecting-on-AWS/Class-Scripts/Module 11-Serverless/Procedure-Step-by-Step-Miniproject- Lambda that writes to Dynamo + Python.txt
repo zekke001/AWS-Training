@@ -1,0 +1,115 @@
+
+------------------------------------------------------------------------
+************************************************************************
+
+-- Procedimiento para crear función Lambda (Python) que escribe en Dynamo 
+-- Creación de : 
+				Tabla Dynamo
+				Función Lambda
+				Permisos de Lambda 
+
+
+------------------------------------------------------------------------
+************************************************************************
+
+
+--------------------------------------------------------------
+Paso 1: Crear tabla dynamoDB
+--------------------------------------------------------------
+
+Ir a: DynamoDB > Tables > Create table
+			   > Table name: "tetris-company"
+			   > Partition key: "company_state"  (String)
+			   > sort key: "company_id" (Sring)
+			   > Create table
+			   
+
+--------------------------------------------------------------
+Paso 2: Crear función Lambda 
+--------------------------------------------------------------
+
+Ir a: Lambda > Functions > Create function 
+			> Function name: "serverless-api-lambda"
+			> Runtime: Python 3.9
+			> Change default execution role
+				> Create a new role with basic Lambda permissions
+				> 
+			> Create function
+			
+		> Agregar código : 
+		
+-----------------------------
+		
+import json
+import boto3
+
+dynamodb_client = boto3.resource('dynamodb')
+table = dynamodb_client.Table('company')
+
+def lambda_handler(event, context):
+    try:
+        response=table.put_item(Item=event)
+        return table.scan()
+    except:
+        raise
+
+----------------
+
+
+--------------------------------------------------------------
+Paso 3: Hacer deploy y testear Lambda
+     
+--------------------------------------------------------------
+Ir a: Lambda > Functions > serverless-api-lambda >
+     > pesataña "Configuration"
+			> "General configuration"
+				> Timeout: 0min 1 sec
+
+
+	>  clic en boton Deploy
+	>  clic en boton Test
+	> Event name: "test"
+	 > Hacer test reemplazando el sig codigo json: 
+
+----------------------------------
+--probar con lambda company-1000
+----------------------------------
+
+{
+    "company_id":45,
+    "company_state":"Vilanova"
+}
+
+---------------
+	
+	> Save
+		>  clic en boton Test
+		> clic en Save 
+		> clic en botón Test (otra vez)
+		
+Si da error de permisos , tendremos que agregarle permisos para 
+acceder a Dynamo: 
+
+--------------------------------------------------------------
+Paso 3: Agregar permisos a Lambda
+--------------------------------------------------------------
+
+Ir a : Lambda > Functions > serverless-api-lambda
+
+Pestaña > Configurations > Permissions 
+				> Role name 
+					> clic en rolename 
+						> Pestaña Permissions 
+							> Add permissions 
+								> Attach policies
+									> AmazonDynamoDBFullAccess
+									> AmazonAPIGatewayInvokeFullAccess
+									> AmazonAPIGatewayAdministrator
+									
+--------------------------------------------------------------
+Paso 2: Revisar tabla dynamodb
+--------------------------------------------------------------
+
+> Validar si se ha agregado una entrada a la tabla
+--------------------------------------------------------------
+--------------------------------------------------------------

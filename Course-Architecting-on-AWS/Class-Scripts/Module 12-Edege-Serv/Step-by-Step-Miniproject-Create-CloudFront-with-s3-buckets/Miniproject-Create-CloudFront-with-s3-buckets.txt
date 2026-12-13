@@ -1,0 +1,200 @@
+--------------------------------------------------------------
+M4 - AWS - Clase 17 - Desafío individual 3
+   - Crear  Comportamientos (Behaviours) CloudFront 
+--------------------------------------------------------------
+
+*************************************************************
+Objetivo: 
+Comprobar la funcionalidad de "Behaviors"
+
+*************************************************************
+
+--------------------------------------------------------------
+Paso 1: Crear tres buckets
+--------------------------------------------------------------
+
+- Creará tres Buckets de S3 (usando comandos de cloudshell)
+  anexando su código poostal (u otra serie aleatoria de números) en lugar de "9999" 
+
+Ejemplo:
+
+pdf-bucket-9999
+jpg-bucket-99999
+webestatico-9999
+
+[cloudshell-user@ip-10-132-34-10 ~]
+(Ejecutar en cloudshell)
+
+aws s3 mb s3://static-website-eoc2
+
+aws s3 mb s3://pdf-bucket-eoc12
+
+aws s3 mb s3://jpg--bucket-eoc2
+
+
+--------------------------------------------------------------
+Paso 2: En la consola de usuario carge ficheros a buckets
+--------------------------------------------------------------
+
+- Cargue los archivos PDF de muestra, de este ejercicio, en el 'pdf-bucket-2840ee'
+  Cargue archivos imágenes JPG, de este ejercicio,en el 'jpg-bucket-2840ee'
+
+
+--------------------------------------------------------------
+Paso 3: Configurar sitio web estático (Acceso publico)
+--------------------------------------------------------------
+
+- Habilitar acceso público (a static-website-eoc)
+- Configurar como un sitio web estático
+- Agregue el index.html (cuando esté listo)
+
+
+Amazon S3 > Buckets > static-website-eoc
+		>   Permissions > Block public access (bucket settings) > edit
+		>   Block all public access (desmarcar)
+		>   Confirmar
+		
+		> buscar y copiar el arn del bucket del website
+
+--------------------------------------------------------------
+Paso 4: Configurar sitio web estático (Politica)
+  (EDITAR "Resource": CON EL ARN DE SU BUCKET DEL WEBSITE)
+--------------------------------------------------------------
+
+Amazon S3 > Buckets > static-website-eoc 
+		> Permissions > Policy > edit > Add new statement
+		
+{
+	"Version": "2012-10-17",
+	"Statement": [
+		{
+			"Sid": "Statement1",
+			"Principal": "*",
+			"Effect": "Allow",
+			"Action": "s3:GetObject",
+			"Resource": "arn:aws:s3:::static-website-eoc2/*"
+		}
+	]
+}
+
+
+--------------------------------------------------------------
+Paso 5: subir index a sitio web estático 
+--------------------------------------------------------------
+
+Amazon S3 > Buckets > static-website-eoc
+		> Properties > Static website hosting
+		> Enabled
+		> Index document > "index.html"
+		> Save changes
+		
+	Subir archivo index.html a raíz    : static-website-eoc
+	
+--------------------------------------------------------------
+Paso 6: Subir archivos a s3
+--------------------------------------------------------------
+	
+> Subir archivos pdf a      : pdf-bucket-2erere
+
+> Subir archivos de imagen a: jpg--bucket-2erere
+
+--------------------------------------------------------------
+Paso 7: Crear distribución de CloudFront
+--------------------------------------------------------------
+
+	Ir a: CloudFront > Distributions > Create:
+			> Origin domain
+				> (clicc en "static-website")
+				> Use website endpoint (clic)
+				
+		> Cache key and origin requests
+			> Cache policy 
+			> "Caching Disabled"
+					
+			> Web Application Firewall (WAF) Info
+					> Do not enable security protections
+					> Create distribution
+
+--------------------------------------------------------------
+Paso 8: Crear  Origin Access Control - OAC (jpg-bucket")
+--------------------------------------------------------------
+
+Ir a: 
+CloudFront > Origin access > 
+
+			> Name: "jpg-bucket"
+			> Origin access Inf
+			> Origin access control settings (recommended) (marcado)
+					> Origin access control 
+						> Create new OAC
+							> Create
+			
+			> Copy policy 
+						(copia politica de s3 al portapapeles)
+			> create origin
+			
+--------------------------------------------------------------
+Paso 9: pegar política (en jpg-bucket)
+
+--------------------------------------------------------------
+{
+        "Version": "2008-10-17",
+        "Id": "PolicyForCloudFrontPrivateContent",
+        "Statement": [
+            {
+                "Sid": "AllowCloudFrontServicePrincipal",
+                "Effect": "Allow",
+                "Principal": {
+                    "Service": "cloudfront.amazonaws.com"
+                },
+                "Action": "s3:GetObject",
+                "Resource": "arn:aws:s3:::jpg--bucket-2erere/*",
+                "Condition": {
+                    "StringEquals": {
+                      "AWS:SourceArn": "arn:aws:cloudfront::557448372567:distribution/E2PKKUA45FEN7W"
+                    }
+                }
+            }
+        ]
+      }
+
+--------------------------------------------------------------
+Paso 10: Repetir p7 / p8 para "pdf-bucket"
+--------------------------------------------------------------
+
+ Repetir Paso 7 y 8 para "pdf-bucket"
+
+--------------------------------------------------------------
+Paso 11: Crear Behaviour jpg 
+--------------------------------------------------------------
+
+ir a: CloudFront > Distributions > E2PKKUA45FEN7W 
+
+> Create behavior 
+	> Path pattern > "/*.jpg"
+	> Origin and origin groups: > "jpg-bucket"
+	> Cache policy > Caching disabled
+	> Create behavior
+
+
+--------------------------------------------------------------
+Paso 12: Crear Behaviour (para pdf)
+--------------------------------------------------------------
+
+ Crear Behaviour (para pdf)
+  > Path pattern > "/*.pdf"
+  	> Origin and origin groups: > "pdf-bucket"
+	> Cache policy > Caching disabled
+	> Create behavior
+
+--------------------------------------------------------------
+Paso 13: Probar la aplicación con la url de CF 
+         en ventana de incógnito
+--------------------------------------------------------------
+
+Se espera poder ver imágenes en el index y acceso a pdfs al hacer clic 
+en los vinculos a los pdf
+
+--------------------------------------------------------------
+
+--------------------------------------------------------------

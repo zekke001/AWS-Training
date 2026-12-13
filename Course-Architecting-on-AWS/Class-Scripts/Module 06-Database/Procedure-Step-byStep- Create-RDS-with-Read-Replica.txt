@@ -1,0 +1,131 @@
+----------------------------------------------------------------
+--**************************************************************
+
+
+-- Procedimiento:  Crear VPC y RDS en Multi-AZ  -  Paso a Paso
+  
+
+  
+--**************************************************************
+--------------------------------------------------------------
+
+
+
+--------------------------------------------------------------
+Paso 0: Se creará una VPC EN EL RANGO cidr  10.20.0.0/16
+
+-- si este rango ya estuviera ocupado en su cuenta, 
+-- deberá usar otro que se encuentre libre
+--------------------------------------------------------------
+
+
+--------------------------------------------------------------
+Paso 1: Crear una VPC con "VPC and More"
+--------------------------------------------------------------
+	
+	Nombre: "VPC-ScaleDB"
+	Rango CIDR  10.20.0.0/16
+	Zonas de disponibilidad: 3 ("xx-xxxx-1a" - "xx-xxxx-1b" - "xx-xxxx-1C")
+	Subnets Publica: 3
+	Subnets Privada: 3
+	Nat Gateways   : (1 per AZ)
+	VPC Endpoints  : 0
+
+
+--------------------------------------------------------------	
+Tarea 1: crear una base de datos de Amazon RDS
+--------------------------------------------------------------
+
+Ir a: RDS > Database > Create database	> 
+		> Standard create               : (Marcado)
+		> Aurora (Mysql Compatible): (Marcado)
+		
+	> Templates > "Dev/Test"
+		> En la sección Configuración
+		> Identificador del clúster de base de datos: "ScaleDB-db"
+		> Master username Ingrese                   : "admin"
+
+	> Gestión de credenciales: elija la opción "Self managed"
+		> Master password        : "RQcLSFRzQxfl"
+		> Confirm master password: "RQcLSFRzQxfl"
+		
+	> Instance configuration: 
+		> DB instance class:
+		> Burstable classes includes t classes (Marcado)
+		
+	> Availability & durability
+		> Don't create an Aurora Replica: (Marcado)
+		
+	> Connectivity 
+		> Compute resource
+			> Don’t connect to an EC2 compute resource
+			
+		> Network type
+			> IPv4
+		
+	> Virtual private cloud (VPC) 
+		> "ScaleDB-vpc"
+		
+	> DB subnet group 
+		> Create new security group 
+			> Public access: "No"
+			
+	> VPC security group (firewall) 
+		> Create new (Marcado)
+		> New VPC security group name : "ScaleDB-db-sg"
+		
+	> Availability Zone
+		> No Preference
+		
+	> Additional configuration 
+		> Initial database name: "inventory"
+		
+		> Log exports
+		> Audit log (Marcado)
+		> Error log (Marcado)
+		
+		> Enhanced Monitoring (Desmarcar)
+		
+		
+	> Encryption
+			> Enable encryption (desmarcar)
+			
+			> Create Database
+	
+	(Esperar a que la instancia "writer" de base de datos esté en estado "Available" )
+
+       > si aparece el sig mensaje ignorar 
+       "Failed to turn on Enhanced Monitoring for database scaledb-db because of missing permissions"
+
+--------------------------------------------------------------	
+Tarea 2: Agregar Read Replica
+--------------------------------------------------------------	
+
+Ir a: RDS > Databases > ScaleDB-db
+			> clic en "Actions" > "Add reader"
+			
+			> DB instance identifier: (dar un nombre)
+			> Availability Zone: "1c"
+			
+
+--------------------------------------------------------------	
+Tarea 3: Modificar la bd para que tenga Alta disponibilidad con Auto Fail over
+--------------------------------------------------------------	
+
+Ir a: RDS > Databases > ScaleDB-db > ScaleDB-db-instance-1
+			> seleccionar el nodo writer
+			> clic en "Actions" > "Delete"
+			
+			> Comprobar los cambios en el monitor de DB	
+					
+
+
+
+
+--------------------------------------------------------------	
+**************************************************************
+
+			
+	
+	
+	

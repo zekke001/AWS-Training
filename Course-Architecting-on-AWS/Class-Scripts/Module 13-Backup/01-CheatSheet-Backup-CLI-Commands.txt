@@ -1,0 +1,93 @@
+AWS Backup | Guía rápida de AWS CLI v2
+12 comandos de uso habitual · Ejemplos para Bash / AWS CloudShell
+Región de ejemplo: us-east-1. Sustituye los datos ficticios por los de tu entorno.
+Los ejemplos se consultan por separado y requieren permisos sobre los recursos indicados.
+
+Usa un volumen EBS de prueba en la misma región y un rol válido para AWS Backup. Sustituye el identificador de trabajo por el devuelto al iniciar la copia.
+
+--------------------------------------------------------------------
+01. Listar almacenes
+Descr: Muestra los almacenes de copias de seguridad de la región.
+--------------------------------------------------------------------
+
+aws backup list-backup-vaults --query 'BackupVaultList[].BackupVaultName' --region us-east-1
+
+--------------------------------------------------------------------
+02. Crear un almacén
+Descr: Crea el almacén regional demo-copias.
+--------------------------------------------------------------------
+
+aws backup create-backup-vault --backup-vault-name demo-copias --region us-east-1
+
+--------------------------------------------------------------------
+03. Consultar el almacén
+Descr: Muestra su configuración, clave de cifrado y número de puntos de recuperación.
+--------------------------------------------------------------------
+
+aws backup describe-backup-vault --backup-vault-name demo-copias --region us-east-1
+
+--------------------------------------------------------------------
+04. Iniciar una copia bajo demanda
+Descr: Inicia una copia del volumen EBS con retención de 30 días.
+--------------------------------------------------------------------
+
+aws backup start-backup-job --backup-vault-name demo-copias --resource-arn arn:aws:ec2:us-east-1:123456789012:volume/vol-0123456789abcdef0 --iam-role-arn arn:aws:iam::123456789012:role/service-role/AWSBackupDefaultServiceRole --lifecycle DeleteAfterDays=30 --region us-east-1
+
+--------------------------------------------------------------------
+05. Consultar un trabajo
+Descr: Devuelve el estado y el mensaje de diagnóstico del trabajo indicado.
+--------------------------------------------------------------------
+
+aws backup describe-backup-job --backup-job-id 11111111-2222-4333-8444-555555555555 --query '[State,StatusMessage]' --region us-east-1
+
+--------------------------------------------------------------------
+06. Listar copias completadas
+Descr: Filtra los trabajos de copia que terminaron correctamente.
+--------------------------------------------------------------------
+
+aws backup list-backup-jobs --by-state COMPLETED --by-backup-vault-name demo-copias --region us-east-1
+
+--------------------------------------------------------------------
+07. Listar puntos de recuperación
+Descr: Muestra los puntos guardados en el almacén y sus ARN.
+--------------------------------------------------------------------
+
+aws backup list-recovery-points-by-backup-vault --backup-vault-name demo-copias --query 'RecoveryPoints[].[RecoveryPointArn,CreationDate]' --output table --region us-east-1
+
+--------------------------------------------------------------------
+08. Inspeccionar un punto de recuperación
+Descr: Consulta los detalles de una copia de EBS. Usa el ARN exacto devuelto por el listado.
+--------------------------------------------------------------------
+
+aws backup describe-recovery-point --backup-vault-name demo-copias --recovery-point-arn arn:aws:ec2:us-east-1::snapshot/snap-0123456789abcdef0 --region us-east-1
+
+--------------------------------------------------------------------
+09. Listar recursos protegidos
+Descr: Enumera los recursos que tienen puntos de recuperación en la región.
+--------------------------------------------------------------------
+
+aws backup list-protected-resources --query 'Results[].[ResourceType,ResourceArn]' --output table --region us-east-1
+
+--------------------------------------------------------------------
+10. Crear un plan diario
+Descr: Programa copias a las 05:00 UTC con retención de 30 días. El plan requiere una selección de recursos.
+--------------------------------------------------------------------
+
+aws backup create-backup-plan --backup-plan '{"BackupPlanName":"demo-diario","Rules":[{"RuleName":"Diaria","TargetBackupVaultName":"demo-copias","ScheduleExpression":"cron(0 5 * * ? *)","Lifecycle":{"DeleteAfterDays":30}}]}' --region us-east-1
+
+--------------------------------------------------------------------
+11. Asignar un volumen al plan
+Descr: Vincula el volumen al plan. Sustituye el ID ficticio por el BackupPlanId devuelto al crearlo.
+--------------------------------------------------------------------
+
+aws backup create-backup-selection --backup-plan-id 11111111-2222-4333-8444-555555555555 --backup-selection '{"SelectionName":"demo-volumen","IamRoleArn":"arn:aws:iam::123456789012:role/service-role/AWSBackupDefaultServiceRole","Resources":["arn:aws:ec2:us-east-1:123456789012:volume/vol-0123456789abcdef0"]}' --region us-east-1
+
+--------------------------------------------------------------------
+12. Listar planes de copia
+Descr: Muestra el nombre y el identificador de cada plan activo.
+--------------------------------------------------------------------
+
+aws backup list-backup-plans --query 'BackupPlansList[].[BackupPlanName,BackupPlanId]' --output table --region us-east-1
+
+Referencia oficial de AWS CLI v2
+https://docs.aws.amazon.com/cli/latest/reference/backup/index.html

@@ -1,0 +1,311 @@
+
+--------------------------------------------------------------
+--************************************************************
+
+-- Procedimiento para crear Mini-Proyecto con SNS, SQS, Lambda y CloudWatch
+
+Paso 1: Crear dos colas de SQS
+Paso 2: Crear dos tópicos de SNS
+Paso 3: Crear politicas de seguridad sqs (cola-1, Cola-2)
+Paso 4: Publicar mensaje en Tópico SNS -> (a Cola de SQS)
+Paso 5: Validar Cola sqs si se han recibido mensajes
+Paso 7: Agregar función Lambda al hilo de ejecución
+Paso 8: Agregar código Ptython a Lambda
+Paso 9: Validar ejecución Lambda en CloudWatch
+Paso 9: Validar ejecución Lambda en CloudWatch
+Paso 10: Validacion final
+
+
+--************************************************************
+--------------------------------------------------------------
+
+
+*************************************************************
+PARTE 1:
+***************************************************************
+		Crear esquema de diseño "Fan-out" con:
+			dos tópicos de SNS
+			dos colas de SQS 
+			Funciones lambda 
+			monitorizadas desde CloudWatch
+		
+****************************************************************
+
+--------------------------------------------------------------
+Paso 1: Crear dos colas de SQS
+--------------------------------------------------------------
+
+Ir a: Amazon SQS > Queues > Create queue >
+
+Cola-uno: 
+		> Type: Standard Info (marcado)
+		> Name: "Cola-1"
+		> Create Queues
+		> clic en el vinculo de "Cola-1"
+		> Copiar y guardar el ARN a un notepad:  
+			> ej: (arn:aws:sqs:us-east-1:557448372567:Cola-1)
+			
+Cola-dos: 
+		> Type: Standard Info (marcado)
+		> Name: "Cola-2"
+		> Create Queues
+		> clic en el vinculo de "Cola-2"
+		> Copiar y guardar el ARN a un notepad:  
+			> ej: (arn:aws:sqs:us-east-1:557448372567:Cola-2)
+		
+	
+--------------------------------------------------------------
+Paso 2: Crear dos tópicos de SNS
+--------------------------------------------------------------
+
+Tópico-Cola-1:
+--------------
+Ir a: Amazon SNS > Topics > Create topic > 
+			> Type: Standard
+			> Name: Topico-Cola-1
+			> Clic en Create topic
+			> Copiar arn de topico y pegar en un notepad
+			
+			> Clic en pestaña Subscription > Create subscription 
+					> Protocol 
+						> Amazon SQS
+						> Endpoint (elegir: "cola-1")
+				> Create subscription
+			
+Tópico-Cola-2:
+--------------
+Ir a: Amazon SNS > Topics > Create topic > 
+			> Type: Standard
+			> Name: Topico-Cola-2
+			> Clic en Create topic
+			> Copiar arn de topico y pegar en un notepad
+			
+						> Clic en pestaña Subscription > Create subscription 
+					> Protocol 
+						> Amazon SQS
+						> Endpoint (elegir: "cola-2")
+				> Create subscription
+
+
+--------------------------------------------------------------
+Paso 3: Crear politicas de seguridad sqs (cola-1, Cola-2)
+--------------------------------------------------------------
+Ir a: Amazon SQS > Queues:
+
+			> (Cola-1):
+			--------
+			> clic en pestaña: Access policy
+			 > Access policy (Permissions)
+			  > Access policy: (Edit)
+					> clic en "Policy generator"
+					
+						> Efecct: "Allow"
+						> Principal "*" (sin comillas)
+						> Actions; "SendMessage"
+						> Amazon Resource Name (ARN): 
+							> pegar arn de cola-1 guardado
+							> Amazon Resource Name (ARN)
+							
+						> Add contitions: 
+						> Condition ArnEquals: 
+						> Key:  "aws.SourceArn"
+						> Value (pegar arn de tópico-cola-1)
+						> Add condition
+						> add statement
+						> Generate policy
+						
+						(copiar el codigo generado )
+						> close
+						> (borrar código existente en "Access Policy
+						   y pegar el que hemos generado) 
+						 > Save
+						   
+			(Cola-2):		  
+			--------
+			> clic en pestaña: Access policy
+			 > Access policy (Permissions)
+			  > Access policy:
+					> clic en "Policy generator"
+					
+						> Efecct: "Allow"
+						> Principal "*" (sin comillas)
+						> Actions; "SendMessage"
+						> Amazon Resource Name (ARN): 
+							> pegar arn de cola-2 guardado
+							> Amazon Resource Name (ARN)
+							
+						> Add contitions: 
+						> Condition ArnEquals: 
+						> Key:  "aws.SourceArn"
+						> Value (pegar arn de tópico-cola-2) 
+						> ej (arn:aws:sns:us-east-1:557448372567:Topico-Cola-2)
+						> Add condition
+						> add statement
+						> Generate policy
+						
+						(copiar el codigo generado )
+						> close
+						> (borrar código existente en "Access Policy
+						   y pegar el que hemos generado) 
+						 > Save
+						 
+						 
+ejemplo: 
+--------------------
+{
+  "Id": "Policy1716558296671",
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "Stmt1716558294503",
+      "Action": [
+        "sqs:SendMessage"
+      ],
+      "Effect": "Allow",
+      "Resource": "arn:aws:sqs:us-east-1:557448372567:Cola-1",
+      "Condition": {
+        "ArnEquals": {
+          "aws:SourceArn": "arn:aws:sns:us-east-1:557448372567:Topico-Cola-1"
+        }
+      },
+      "Principal": "*"
+    }
+  ]
+}						 
+							
+--------------------------------------------------------------
+Paso 4: Publicar mensaje en Tópico SNS -> (a Cola de SQS)
+--------------------------------------------------------------
+Tópico-Cola-1:
+--------------
+Ir a: Amazon SNS > Topics > Topico-Cola-1
+			> clic en "Publish Message"
+			> Subject: "Test"
+			> Message body to send to the endpoint: "Mensaje de prueba"
+				> Type: String
+				> Name: Message
+				> Value: Test
+			> Publish Message
+			
+--------------------------------------------------------------
+Paso 5: Validar Cola sqs si se han recibido mensajes
+--------------------------------------------------------------
+Ir a: Amazon SQS > Queues:
+		> (Cola-1):
+			> clic en "Send and receive messages"
+			> clic en "Poll for messages"
+			> validar la llegad de mensajes
+			> validar los datos del mensaje recibido
+			> que se ha recibido el texto indicado en el 
+			tópic de sns.			
+			
+		> (Cola-2):
+			> clic en "Send and receive messages"
+			> clic en "Poll for messages"
+			> validar la llegad de mensajes
+			> validar los datos del mensaje recibido
+			> que se ha recibido el texto indicado en el 
+			tópic de sns.
+
+
+PARTE 2:
+***************************************************************
+Paso 6:	 Agregar Función Lambda al final de la cola de SQS 
+****************************************************************
+
+--------------------------------------------------------------
+Paso 7: Agregar función Lambda al hilo de ejecución
+--------------------------------------------------------------
+
+Ir a: Lambda > Functions > Create function 
+			> Function name: "cola-1-lambda"
+			> Runtime: Python 3.9
+			> Change default execution role
+				> Use an existing role
+				> "LabRole"
+			> Create function
+			
+	
+--------------------------------------------------------------
+Paso 8: Agregar código Ptython a Lambda
+        que abra un archivo y lea un archivo de texto de s3
+--------------------------------------------------------------
+Ir a: Lambda > Functions > cola-1-lambda >
+     > pesataña "code" y borrar el código 
+	 > Pegar el código de más abajo y guarda cambios. 
+	 
+------------------------------
+import json
+
+def lambda_handler(event, context):
+    print(event)
+    return event 
+	
+------------------------------
+
+	>  clic en boton Deploy
+	>  clic en boton Test
+	> Event name: "test"
+	> Save
+		>  clic en boton Test
+		> Modificar código de EventJson por: 
+		
+------------------------------		
+{
+  "key1": "Hola1",
+  "key2": "Hola2",
+  "key3": "Hola3"
+}
+------------------------------
+ clic en Save 
+ clic en botón Test (otra vez)
+
+--------------------------------------------------------------
+Paso 9: Validar ejecución Lambda en CloudWatch
+--------------------------------------------------------------
+Ir a: CloudWatch > Log groups
+				> "/aws/lambda/cola-1-lambda"
+				> Log streams 
+				> Revisar el más reciente
+				> validar ejecución de "Test"
+				
+	(Si aparece un error que dice que el log group "/aws/lambda/cola-1-lambda" no existe,
+   	hay que crearlo manualmente en cloudwatch )		
+
+	 > Clic en "create Log Group"
+	 > Log group Name  "/aws/lambda/cola-1-lambda"
+	 > Create
+	 
+						
+--------------------------------------------------------------
+Paso 10: Agregar Lambda trigger a cola 1 de SQS
+--------------------------------------------------------------	
+			
+Ir a: Lambda > Functions > cola-1-lambda >
+     > pesataña "Lambda trigger"
+		>  Configure Lambda function trigger >
+		> elegir función:  "cola-1-lambda"
+		> esperar a que acabe la creación
+				
+--------------------------------------------------------------
+Paso 10: Probar todo el ciclo 
+         desde SNS -> SQS -> Lambda -> CloudWatch
+
+Publicar mensaje en Tópico SNS -> (a Cola de SQS)
+--------------------------------------------------------------
+
+Tópico-Cola-1:
+--------------
+Ir a: Amazon SNS > Topics > Topico-Cola-1
+			> clic en "Publish Message"
+			> Subject: "Test"
+			> Message body to send to the endpoint: "Mensaje de prueba"
+				> Type: String
+				> Name: Message
+				> Value: Test
+			> Publish Message
+			
+--------------------------------------------------------------
+Paso 11: 
+--------------------------------------------------------------
+

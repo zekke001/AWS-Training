@@ -1,0 +1,25 @@
+{
+    "Version": "2012-10-17",
+    "Id": "Policy1707050099291",
+    "Statement": [
+        {
+            "Sid": "Stmt1707050015903",
+            "Effect": "Allow",
+            "Principal": "*",
+            "Action": "s3:*",
+            "Resource": "arn:aws:s3:::test100-bucket"
+        },
+        {
+            "Sid": "Stmt1707050093642",
+            "Effect": "Deny",
+            "Principal": "*",
+            "Action": "s3:*",
+            "Resource": "arn:aws:s3:::test100-bucket",
+            "Condition": {
+                "ArnNotEquals": {
+                    "aws:PrincipalArn": "arn:aws:iam::533267059604:role/testuserRole1000"
+                }
+            }
+        }
+    ]
+}

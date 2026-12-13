@@ -1,0 +1,174 @@
+
+--------------------------------------------------------------
+--************************************************************
+
+   Project - Mini-Proyecto: Api Gateway - Lambda(Python) - Dynamo 
+   
+   Paso 1: Crear tabla dynamoDB
+   Paso 2: Crear función Lambda 
+   Paso 3: Agregar código Ptython a Lambda
+   Paso 4: Crear API Gateway de REST
+   Paso 5: Crear 3 recursos de API de Rest
+   Paso 6: Crear método de api de rest
+   Paso 7: Hacer Test de la API 
+   Paso 8: Aplicar Deploy a la API
+   Paso 9: Probar Stage endpoint 
+   Paso 10: Dar seguirdad a función Lambda 
+
+--------------------------------------------------------------
+--************************************************************
+
+
+PARTE 1:
+***************************************************************
+		Crear esquema de diseño serverless con 
+		Api Gateway
+		Lambda
+		Dynamodb
+		
+****************************************************************
+
+--------------------------------------------------------------
+Paso 1: Crear tabla dynamoDB
+--------------------------------------------------------------
+
+Ir a: DynamoDB > Tables > Create table
+			   > Table name: "product-inventory"
+			   > Partition key: "productid"  (String)
+			   > Create table 
+			   
+
+--------------------------------------------------------------
+Paso 2: Crear función Lambda 
+--------------------------------------------------------------
+
+Ir a: Lambda > Functions > Create function 
+			> Function name: "serverless-api-lambda"
+			> Runtime: Python 3.9
+			> Change default execution role
+				> Use an existing role
+				> "LabRole"
+			> Create function
+			
+
+--------------------------------------------------------------
+Paso 3: Agregar código Ptython a Lambda
+        
+--------------------------------------------------------------
+Ir a: Lambda > Functions > serverless-api-lambda >
+     > pesataña "Configuration"
+			> "General configuration"
+				> Timeout: 0min 1 sec
+
+
+	>  clic en boton Deploy
+	>  clic en boton Test
+	> Event name: "test"
+	> Save
+		>  clic en boton Test
+		> clic en Save 
+		> clic en botón Test (otra vez)
+
+--------------------------------------------------------------
+Paso 4: Crear API Gateway de REST
+--------------------------------------------------------------
+
+Ir a: API Gateway > APIs > Create API > Create REST API
+			> API details
+				> New API 
+					> API name: "serverless-api"
+					> Endpoint: "Regional"
+					> Create API
+					
+--------------------------------------------------------------
+Paso 5: Crear 3 recursos de API de Rest
+--------------------------------------------------------------
+Ir a: API Gateway > APIs Resources >  serverless-api >
+
+			
+Resource name: "product"
+			> Create resource: 
+				> Resource name: "product"
+				Resource path: "/"
+				(Enable API gateway cors)
+				> Create resource
+				
+
+--------------------------------------------------------------
+Paso 6: Crear método de api de rest
+--------------------------------------------------------------
+
+Ir a: API Gateway > APIs Resources >  serverless-api >
+												
+Resource name: "product"
+			> Create resource: 
+				> Resource name: "product"
+					> Clic en: Create method
+						> Method type: "GET"
+						> Integration type: 
+							> Lambda function:
+								> Lambda proxy integration (activo)
+								> Lambda function: elegir "serverless-api"
+								> Create method
+
+--------------------------------------------------------------
+Paso 7: Hacer Test de la API 
+--------------------------------------------------------------
+
+API Gateway > APIs > Resources - serverless-api > 
+> solapa >  Test 
+				> ejecutar pruena 
+				> Save						
+--------------------------------------------------------------
+Paso 8: Aplicar Deploy a la API
+--------------------------------------------------------------
+
+Ir a: API Gateway > APIs Resources >  serverless-api >
+					> clic en: Deploy API 
+					> Stage: 
+					> Stane name: "dev"
+					> Deploy
+
+--------------------------------------------------------------
+Paso 9: Probar Stage endpoint 
+--------------------------------------------------------------
+
+Ir a: API Gateway > APIs Resources >  serverless-api > Stages > DEV
+> Copiar Invoke URL: y pegar en navegador:
+	> (https://avkiox2r38.execute-api.us-east-1.amazonaws.com/DEV)
+
+Si no funciona, falta dar permisos a Lambda para que acceda a API Gateway
+
+--------------------------------------------------------------
+Paso 10: Dar seguirdad a función Lambda 
+--------------------------------------------------------------
+Ir a: Lambda > Functions > serverless-api-lambda >
+     > pestaña "Permissions"
+			> Resource-based policy statements:
+			> Add permissions: 
+				> Edit policy statement:
+					> AWS service: (Marcado)
+					> Statement ID (xxxx-my-lambda-api)
+					> Principal: "apigateway.amazonaws.com"
+					> Source ARN: ""
+					    -> COPIAR Y PEGARLO DE AQUI -> 
+							API Gateway > APIs
+								> Resources - serverless-api > 
+									> "/ - GET - Method execution"
+									> ARN -->(arn:aws:execute-api:us-east-1:557448372567:avkiox2r38/*/GET/)
+								> Action : "Lambda:InvokeFunction"
+								> Save
+--------------------------------------------------------------
+Paso 11: Probar Stage endpoint 
+--------------------------------------------------------------
+
+Ir a: API Gateway > APIs Resources >  serverless-api > Stages > DEV
+> Copiar Invoke URL: y pegar en navegador:
+	> (https://avkiox2r38.execute-api.us-east-1.amazonaws.com/DEV)
+
+
+Resultado: 
+"{"statusCode": 200, "body": "\"Hello from Lambda!\""}"
+
+--------------------------------------------------------------
+--------------------------------------------------------------

@@ -1,0 +1,179 @@
+--------------------------------------------------------------
+--************************************************************
+
+-- Crear Alarma de CloudWatch - (Maximo uso de CPU) Paso a Paso
+   
+--************************************************************   
+--------------------------------------------------------------
+
+
+-----------------------------------------------
+                 ANEXO 1
+-----------------------------------------------
+      
+Anexo 1: 
+Lanzar una instancioa Linux para probar la funcionalidad
+en la que una alarma de cloudwatch puede detectar un pico
+de uso de cpu por encima de un umbral determinado. 
+
+Acceder por linea de comando a la instancia
+1) Instalar por cli el app stress 
+2) validar su ejecución con comando "top"
+3) la aplicación funcionará por un lapso configurable
+   de tiempo
+
+Más adelante, relizará este procedimiento dentro de la instancia
+La sig explicación es informativa:
+-----------------------------------------------
+                 ANEXO 1
+-----------------------------------------------
+Accederá dentro de la instancia e instalará stress	 
+-----------------------------------------------
+
+sudo amazon-linux-extras install epel -y
+
+sudo yum install stress -y 
+
+
+-----------------------------------------------
+ Launch the stress test in the background 
+  (for 900 seconds in that example)
+------------------------------------------------
+
+sudo stress --cpu 8 --timeout 1300 &
+
+-----------------------------------------------
+ Check the stress test processes with the top command
+-----------------------------------------------------
+
+top
+
+-----------------------------------------------
+:  si más adelante desea parar este proceso 
+		  ejecute este comando
+------------------------------------------------------
+
+sudo killall stress
+
+***********************************************>*******
+				FIN  ANEXO 1
+-------------------------------------------------------
+
+
+--------------------------------------------------------------	
+Paso 1:	Lanzar una instancia ec2 en la subnet publica 
+--------------------------------------------------------------	
+	Name "Origen"
+	AMI:  "Amazon Linux 2 (HVM)" (NO VIENE POR DEFECTO, HAY QUE SELECCIONARLA)
+	Instance Type: Predeterminados
+	
+	Key Pair : Proceder sin clave
+	VPC: "Origen-VPC"
+	Ip pública: Habilitado
+	Subnet: "Publica"
+	Grupo de seguridad: "Origen-peering-sg" 
+	IAM instance profile "LabInstanceProfile" (por defecto)
+	
+	(Copiar y pegar el instsance-id ej "i-074b26e8b92916e4c")
+	
+	
+--------------------------------------------------------------	
+Paso 2: Instalar stress app 
+--------------------------------------------------------------
+
+Copiar el comando de "Anexo: 1" y ejecutarlo en la instancia lanzada
+mediante "Session Manager"
+
+sudo amazon-linux-extras install epel -y
+
+sudo yum install stress -y
+
+sudo stress --cpu 8 --timeout 1300 &
+
+--------------------------------------------------------------	
+Paso 3: Crear alarma de CloudWatch  
+--------------------------------------------------------------
+
+ir a: CloudWatch > Alarms > Create alarm 
+
+		>Select Metric > EC2 > Per-Instance Metrics 
+				
+				> (En campo de búsqueda poner el instance-id de ec2 i-074b26e8b92916e4c)
+				
+				> Marcar la alrma  con:
+				instance-id = i-074b26e8b92916e4c 
+				Metric Name = "CPUUtilization" 
+				
+				> Clic en: "Select Metric"
+				
+				> En Metric > "Statisctic"
+						      > seleccinar "Maximum"
+							 
+						      > Period: 5 minutes
+							  
+				En Conditions: 
+							> Threshold type = Statistic (Marcado)
+							> Whenever CPUUtilization is... = Greater:  (Marcado)
+							> Than: (definir) "40"
+							> Next
+							
+				En Configure actions: 
+							> Alarm state trigger; "In Alarm" (Marcado)
+							
+							> Send a notification to the following SNS topic: 
+							> Create new topic (marcado)
+							> Create a new topic… : "Mi-alarma-de-ec2"
+							> Email endpoints that will receive the notification…: (mi email ei nombre@gmail.com)
+							> Clic en "Clreate topic"
+							> Clic en Next
+							
+				Name and description: (Ingresar nombre de alarma)
+							> Clic en Next
+							> clic en Create alarm
+							
+--------------------------------------------------------------	
+Paso 4: Validar creación tópico SNS
+--------------------------------------------------------------
+
+Ir a: > Amazon SNS > Topics > (mi nombre de alarma) ec2-alarm						
+							
+
+--------------------------------------------------------------	
+Paso 5: Confirmar subscripción de email 
+--------------------------------------------------------------
+
+Revisa tu casilla de email donde encontrarás un correo de título: 
+
+"AWS Notification - Subscription Confirmation"	
+
+Y valida las subscripción
+
+--------------------------------------------------------------	
+Paso 6: Activar Monitorización detallada de ec2 
+--------------------------------------------------------------
+	
+Ir a: ec2 > instancias > marcat tu instancia > solapa de "Monitoring"
+
+			> clic en botón: Manage Detailed monitoring 
+			> Enable 
+			> Confirmar
+			
+
+--------------------------------------------------------------	
+Paso 7: Activar Monitorización detallada de ec2 
+--------------------------------------------------------------
+
+Ir a Cloudwatch > Alarms: y buscar por nombre la alrma creada y su estado 
+Una vez que llegue a estado "Alarma" revisar las nuevas notificaciones de correo
+
+
+--------------------------------------------------------------	
+Paso 8: Revisar casilla de correo 
+--------------------------------------------------------------
+
+Se encontrara una notificación de alarma: 
+			
+ALARM: "mi-alarma-ec2" in US East (N. Virginia)
+
+--------------------------------------------------------------
+			

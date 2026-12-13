@@ -1,0 +1,47 @@
+************************************************************************
+------------------------------------------------------------------------
+-- Comandos para gestionar buckets desde CLI
+
+------------------------------------------------------------------------
+************************************************************************
+
+Mostrar region 
+_________________________________________________________________________
+
+-- Mostrar region por defecto del CLI
+aws configure get region
+
+Listar buckets
+________________________________________________________________________
+
+-- Listar todos los buckets - (alto nivel)
+aws s3 ls
+
+-- listar bucket - (bajo nivel)
+aws s3api list-buckets --query 'Buckets[].Name'
+
+
+Crear Buckets
+________________________________________________________________________
+
+-- Crear un bucket - (alto nivel)
+aws s3 mb s3://ezequiel-1111 --region us-east-1
+
+--comprobar creación del bucket 
+aws s3 ls
+
+-- Crear otro bucket - (bajo nivel)
+aws s3api create-bucket  --bucket ezequiel-2222  --region us-east-1
+
+--comprobar creación del segundo bucket 
+aws s3 ls
+
+--Borrar el primer bucket (bajo nivel)
+aws s3api delete-bucket --bucket ezequiel-1111  --region us-east-1
+
+-- copiar algunos ficheros dentro del segundo bucket 
+
+--Copiar todos los ficheros de un bucket a  nuestro segundo bucket (alto nivel)
+aws s3 sync s3://algunosgatos s3://ezequiel-1234
+
+////////////////////////////////////////////////////////////////////////

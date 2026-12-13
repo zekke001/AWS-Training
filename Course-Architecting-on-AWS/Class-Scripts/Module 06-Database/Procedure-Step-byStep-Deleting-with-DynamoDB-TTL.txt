@@ -1,0 +1,49 @@
+--------------------------------------------------------------
+--************************************************************
+
+-- Porcedimiento para activar borrado de datos 
+-- con TTL (Time to Live) en DynamoDB
+
+--************************************************************
+-------------------------------------------------------------
+
+
+
+------------------------------------------------------------
+Paso 1: Crear tabla DynamoDb
+------------------------------------------------------------
+Ir a los atributos de una tabla existente: 
+------------------------------------------
+
+DynamoDB > Tables > Employee-Data > Additional settings > Time to Live (TTL) 
+
+> Turn on Time to Live On(TTL)
+
+TTL attribute name: "xxxx-myttl"
+
+
+------------------------------------------------------------
+Paso: 2 - Ingresar a simulador de epoch time 
+------------------------------------------------------------
+
+Ingresar a https://www.epochconverter.com/ 
+Calcular y pegar un epoch timestamp para dentro de 1 hora.
+Formato (1715354377)
+
+
+------------------------------------------------------------
+Paso: 3 Crear nuevo atributo en tabla
+-----------------------------------------------------------
+ir a: DynamoDB > Explore items > Employee-Data > Explore Table items: 
+
+Crear un nuevo atributo:
+de tipo : "Number"
+Nombre  : "TTL"
+y valor : (el epoch time pegado antes)
+
+------------------------------------------------------------
+Puede tardar hasta 1 hora en activarse
+así es que no veremos cambios de forma inmediata
+Se suigiere volver luego de pasado el tiempo de TTL y comprobar
+si el atributo se ha borrado
+------------------------------------------------------------

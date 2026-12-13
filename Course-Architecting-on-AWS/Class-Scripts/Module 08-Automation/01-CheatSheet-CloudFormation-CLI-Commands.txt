@@ -1,0 +1,111 @@
+AWS CloudFormation | Guía rápida de AWS CLI v2
+12 comandos de uso habitual · Ejemplos para Bash / AWS CloudShell
+Región de ejemplo: us-east-1. Sustituye los datos ficticios por los de tu entorno.
+Los ejemplos se consultan por separado y requieren permisos sobre los recursos indicados.
+
+Para los ejemplos con file://, guarda las plantillas YAML indicadas al final en el directorio actual. La versión v2 cambia el tiempo de visibilidad de una cola SQS.
+
+--------------------------------------------------------------------
+01. Validar una plantilla
+Descr: Comprueba que CloudFormation puede interpretar la plantilla local.
+--------------------------------------------------------------------
+
+aws cloudformation validate-template --template-body file://plantilla.yaml --region us-east-1
+
+--------------------------------------------------------------------
+02. Crear una pila
+Descr: Inicia el aprovisionamiento de los recursos de la plantilla.
+--------------------------------------------------------------------
+
+aws cloudformation create-stack --stack-name demo-pedidos --template-body file://plantilla.yaml --region us-east-1
+
+--------------------------------------------------------------------
+03. Listar pilas
+Descr: Muestra las pilas que terminaron de crearse correctamente.
+--------------------------------------------------------------------
+
+aws cloudformation list-stacks --stack-status-filter CREATE_COMPLETE --region us-east-1
+
+--------------------------------------------------------------------
+04. Consultar una pila
+Descr: Devuelve el estado de la pila y sus salidas declaradas.
+--------------------------------------------------------------------
+
+aws cloudformation describe-stacks --stack-name demo-pedidos --query 'Stacks[].[StackStatus,Outputs]' --region us-east-1
+
+--------------------------------------------------------------------
+05. Diagnosticar un fallo
+Descr: Muestra los eventos con el recurso lógico, el estado y el motivo comunicado por AWS.
+--------------------------------------------------------------------
+
+aws cloudformation describe-stack-events --stack-name demo-pedidos --query 'StackEvents[].[LogicalResourceId,ResourceStatus,ResourceStatusReason]' --output table --region us-east-1
+
+--------------------------------------------------------------------
+06. Inventariar recursos
+Descr: Relaciona cada identificador lógico de la plantilla con su recurso físico.
+--------------------------------------------------------------------
+
+aws cloudformation list-stack-resources --stack-name demo-pedidos --query 'StackResourceSummaries[].[LogicalResourceId,PhysicalResourceId]' --output table --region us-east-1
+
+--------------------------------------------------------------------
+07. Recuperar la plantilla
+Descr: Obtiene la plantilla que CloudFormation asocia a la pila.
+--------------------------------------------------------------------
+
+aws cloudformation get-template --stack-name demo-pedidos --region us-east-1
+
+--------------------------------------------------------------------
+08. Actualizar directamente
+Descr: Aplica la plantilla v2 a la pila. Como alternativa, los tres ejemplos siguientes permiten revisar primero los cambios.
+--------------------------------------------------------------------
+
+aws cloudformation update-stack --stack-name demo-pedidos --template-body file://plantilla-v2.yaml --region us-east-1
+
+--------------------------------------------------------------------
+09. Preparar un conjunto de cambios
+Descr: Compara la pila en su versión inicial con la plantilla v2. Requiere un cambio pendiente.
+--------------------------------------------------------------------
+
+aws cloudformation create-change-set --stack-name demo-pedidos --change-set-name demo-cambio --change-set-type UPDATE --template-body file://plantilla-v2.yaml --region us-east-1
+
+--------------------------------------------------------------------
+10. Inspeccionar los cambios
+Descr: Revisa los recursos afectados y comprueba que el estado sea CREATE_COMPLETE antes de ejecutar.
+--------------------------------------------------------------------
+
+aws cloudformation describe-change-set --stack-name demo-pedidos --change-set-name demo-cambio --region us-east-1
+
+--------------------------------------------------------------------
+11. Ejecutar los cambios
+Descr: Aplica a la pila las acciones del conjunto de cambios revisado.
+--------------------------------------------------------------------
+
+aws cloudformation execute-change-set --stack-name demo-pedidos --change-set-name demo-cambio --region us-east-1
+
+--------------------------------------------------------------------
+12. Eliminar la pila
+Descr: Inicia la eliminación de la pila. Con la plantilla de ejemplo también elimina la cola y sus mensajes.
+--------------------------------------------------------------------
+
+aws cloudformation delete-stack --stack-name demo-pedidos --region us-east-1
+
+Contenido de plantilla.yaml
+
+AWSTemplateFormatVersion: '2010-09-09'
+Resources:
+  ColaPedidos:
+    Type: AWS::SQS::Queue
+    Properties:
+      VisibilityTimeout: 30
+
+Contenido de plantilla-v2.yaml
+
+AWSTemplateFormatVersion: '2010-09-09'
+Resources:
+  ColaPedidos:
+    Type: AWS::SQS::Queue
+    Properties:
+      VisibilityTimeout: 60
+
+Referencia oficial de AWS CLI v2
+https://docs.aws.amazon.com/cli/latest/reference/cloudformation/index.html

@@ -1,0 +1,28 @@
+------------------------------------------------------------------------
+  Launch an instance from CLI
+------------------------------------------------------------------------
+
+Obtener los siguientes datos de su entorno y lanzar una instancia:
+subred             subnet-0f85ba97d44988cc9
+sec group          sg-0bfcf585878a22409
+ami                ami-079db87dc4c10ac91
+
+
+aws ec2 run-instances --image-id ami-00f251754ac5da7f0 --count 2 --instance-type t2.micro --security-group-ids sg-0b359e6d97e289e31 --subnet-id subnet-0a032a71b639507d1 --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=Vengo del CLI}]"
+
+------------------------------------------------------------------------
+ Terminate instance by Instance-id
+------------------------------------------------------------------------
+  
+aws ec2 terminate-instances --instance-ids i-0cf0304af09579bbf i-0f337404ad446a602
+
+------------------------------------------------------------------------
+Create and Delete Bucket
+------------------------------------------------------------------------
+
+Creamos Bucket s3 x CloudShell: 
+aws s3 mb s3://ezequiel-289999
+
+Borramos Bucket s3 x CloudShell: 
+aws s3 rb s3://ezequiel-28490 --force 
+

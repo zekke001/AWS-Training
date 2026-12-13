@@ -1,0 +1,93 @@
+Amazon SQS | Guía rápida de AWS CLI v2
+12 comandos de uso habitual · Ejemplos para Bash / AWS CloudShell
+Región de ejemplo: us-east-1. Sustituye los datos ficticios por los de tu entorno.
+Los ejemplos se consultan por separado y requieren permisos sobre los recursos indicados.
+
+Usa una cola estándar. Para las operaciones sobre un mensaje recibido, sustituye RECIBO_DEMO por el ReceiptHandle de la recepción más reciente.
+
+--------------------------------------------------------------------
+01. Listar colas
+Descr: Busca colas cuyo nombre comienza por demo-.
+--------------------------------------------------------------------
+
+aws sqs list-queues --queue-name-prefix demo- --region us-east-1
+
+--------------------------------------------------------------------
+02. Crear una cola
+Descr: Crea una cola estándar con un tiempo de visibilidad de 60 segundos.
+--------------------------------------------------------------------
+
+aws sqs create-queue --queue-name demo-pedidos --attributes VisibilityTimeout=60 --region us-east-1
+
+--------------------------------------------------------------------
+03. Obtener la URL
+Descr: Devuelve la dirección que se utiliza para enviar y recibir mensajes.
+--------------------------------------------------------------------
+
+aws sqs get-queue-url --queue-name demo-pedidos --region us-east-1
+
+--------------------------------------------------------------------
+04. Consultar el estado
+Descr: Muestra el ARN y el número aproximado de mensajes disponibles.
+--------------------------------------------------------------------
+
+aws sqs get-queue-attributes --queue-url https://sqs.us-east-1.amazonaws.com/123456789012/demo-pedidos --attribute-names QueueArn ApproximateNumberOfMessages --region us-east-1
+
+--------------------------------------------------------------------
+05. Configurar la retención
+Descr: Ajusta la retención a cuatro días. Una reducción puede hacer caducar mensajes antiguos.
+--------------------------------------------------------------------
+
+aws sqs set-queue-attributes --queue-url https://sqs.us-east-1.amazonaws.com/123456789012/demo-pedidos --attributes MessageRetentionPeriod=345600 --region us-east-1
+
+--------------------------------------------------------------------
+06. Enviar un mensaje
+Descr: Publica un pedido de prueba como cuerpo JSON.
+--------------------------------------------------------------------
+
+aws sqs send-message --queue-url https://sqs.us-east-1.amazonaws.com/123456789012/demo-pedidos --message-body '{"pedido":"P-1001"}' --region us-east-1
+
+--------------------------------------------------------------------
+07. Enviar un lote
+Descr: Publica dos pedidos en una petición. Revisa Successful y Failed en la respuesta.
+--------------------------------------------------------------------
+
+aws sqs send-message-batch --queue-url https://sqs.us-east-1.amazonaws.com/123456789012/demo-pedidos --entries '[{"Id":"p1","MessageBody":"Pedido 1001"},{"Id":"p2","MessageBody":"Pedido 1002"}]' --region us-east-1
+
+--------------------------------------------------------------------
+08. Recibir mensajes
+Descr: Espera hasta 10 segundos y devuelve como máximo cinco mensajes con sus recibos.
+--------------------------------------------------------------------
+
+aws sqs receive-message --queue-url https://sqs.us-east-1.amazonaws.com/123456789012/demo-pedidos --max-number-of-messages 5 --wait-time-seconds 10 --region us-east-1
+
+--------------------------------------------------------------------
+09. Ampliar la visibilidad
+Descr: Mantiene el mensaje recibido oculto durante 120 segundos desde esta llamada.
+--------------------------------------------------------------------
+
+aws sqs change-message-visibility --queue-url https://sqs.us-east-1.amazonaws.com/123456789012/demo-pedidos --receipt-handle RECIBO_DEMO --visibility-timeout 120 --region us-east-1
+
+--------------------------------------------------------------------
+10. Confirmar un mensaje procesado
+Descr: Elimina el mensaje tras procesarlo correctamente usando su recibo.
+--------------------------------------------------------------------
+
+aws sqs delete-message --queue-url https://sqs.us-east-1.amazonaws.com/123456789012/demo-pedidos --receipt-handle RECIBO_DEMO --region us-east-1
+
+--------------------------------------------------------------------
+11. Etiquetar la cola
+Descr: Asigna la etiqueta Entorno con el valor Aula.
+--------------------------------------------------------------------
+
+aws sqs tag-queue --queue-url https://sqs.us-east-1.amazonaws.com/123456789012/demo-pedidos --tags Entorno=Aula --region us-east-1
+
+--------------------------------------------------------------------
+12. Eliminar la cola
+Descr: Elimina la cola y los mensajes que contiene.
+--------------------------------------------------------------------
+
+aws sqs delete-queue --queue-url https://sqs.us-east-1.amazonaws.com/123456789012/demo-pedidos --region us-east-1
+
+Referencia oficial de AWS CLI v2
+https://docs.aws.amazon.com/cli/latest/reference/sqs/index.html

@@ -1,0 +1,98 @@
+Amazon EFS | Guía rápida de AWS CLI v2
+12 comandos de uso habitual · 
+Ejemplos para Bash / AWS CloudShell
+
+Región de ejemplo: us-east-1. Sustituye los datos ficticios por los de tu entorno.
+Los ejemplos se consultan por separado y requieren permisos sobre los recursos indicados.
+
+El destino de montaje (fsmt-…) 
+proporciona conectividad NFS en una zona. 
+El punto de acceso (fsap-…) define el directorio raíz
+ y puede imponer una identidad POSIX a la aplicación.
+
+--------------------------------------------------------------------
+01. Crear un sistema de archivos regional
+Descr: Crea el sistema demo-efs con cifrado en reposo. Guarda el FileSystemId devuelto y espera al estado available antes de crear destinos de montaje.
+--------------------------------------------------------------------
+
+aws efs create-file-system --creation-token demo-efs-aula-001 --encrypted --performance-mode generalPurpose --tags Key=Name,Value=demo-efs --region us-east-1
+
+--------------------------------------------------------------------
+02. Listar sistemas de archivos y comprobar su estado
+Descr: Muestra el ID, el nombre, el estado y el cifrado de cada sistema de archivos de la región.
+--------------------------------------------------------------------
+
+aws efs describe-file-systems --query 'FileSystems[].[FileSystemId,Name,LifeCycleState,Encrypted]' --output table --region us-east-1
+
+--------------------------------------------------------------------
+03. Crear un destino de montaje
+Descr: Crea en la subred una interfaz de red para acceder al sistema por NFS. Usa un grupo de seguridad de la misma VPC que permita TCP 2049 desde los clientes.
+--------------------------------------------------------------------
+
+aws efs create-mount-target --file-system-id fs-0123456789abcdef0 --subnet-id subnet-0123456789abcdef0 --security-groups sg-0123456789abcdef0 --region us-east-1
+
+--------------------------------------------------------------------
+04. Localizar los destinos de montaje
+Descr: Muestra el ID, la zona, la IP y el estado de cada destino. Comprueba que el de la zona del cliente figure como available.
+--------------------------------------------------------------------
+
+aws efs describe-mount-targets --file-system-id fs-0123456789abcdef0 --query 'MountTargets[].[MountTargetId,AvailabilityZoneName,IpAddress,LifeCycleState]' --output table --region us-east-1
+
+--------------------------------------------------------------------
+05. Consultar los grupos de seguridad del destino
+Descr: Identifica los grupos asociados al destino de montaje para revisar sus reglas si un cliente no consigue conectarse.
+--------------------------------------------------------------------
+
+aws efs describe-mount-target-security-groups --mount-target-id fsmt-0123456789abcdef0 --region us-east-1
+
+--------------------------------------------------------------------
+06. Crear un punto de acceso para una aplicación
+Descr: Presenta /pedidos como raíz e impone el UID y GID 1001. Si el directorio falta, EFS lo crea en el primer montaje con permisos 750.
+--------------------------------------------------------------------
+
+aws efs create-access-point --file-system-id fs-0123456789abcdef0 --posix-user Uid=1001,Gid=1001 --root-directory '{"Path":"/pedidos","CreationInfo":{"OwnerUid":1001,"OwnerGid":1001,"Permissions":"750"}}' --tags Key=Name,Value=demo-pedidos --region us-east-1
+
+--------------------------------------------------------------------
+07. Listar puntos de acceso
+Descr: Relaciona cada punto de acceso con su directorio raíz y su estado.
+--------------------------------------------------------------------
+
+aws efs describe-access-points --file-system-id fs-0123456789abcdef0 --query 'AccessPoints[].[AccessPointId,RootDirectory.Path,LifeCycleState]' --output table --region us-east-1
+
+--------------------------------------------------------------------
+08. Configurar la transición a acceso infrecuente
+Descr: Reemplaza las políticas de ciclo de vida por una que mueve los archivos aptos a EFS Infrequent Access tras 30 días sin acceso.
+--------------------------------------------------------------------
+
+aws efs put-lifecycle-configuration --file-system-id fs-0123456789abcdef0 --lifecycle-policies TransitionToIA=AFTER_30_DAYS --region us-east-1
+
+--------------------------------------------------------------------
+09. Comprobar el ciclo de vida
+Descr: Muestra las transiciones configuradas para el sistema de archivos.
+--------------------------------------------------------------------
+
+aws efs describe-lifecycle-configuration --file-system-id fs-0123456789abcdef0 --region us-east-1
+
+--------------------------------------------------------------------
+10. Eliminar un punto de acceso
+Descr: Retira el punto de acceso de la aplicación. El directorio /pedidos y sus archivos se conservan.
+--------------------------------------------------------------------
+
+aws efs delete-access-point --access-point-id fsap-0123456789abcdef0 --region us-east-1
+
+--------------------------------------------------------------------
+11. Eliminar un destino de montaje
+Descr: Desmonta EFS en los clientes que usan esta interfaz antes de eliminarla. La operación interrumpe el acceso NFS a través de ese destino.
+--------------------------------------------------------------------
+
+aws efs delete-mount-target --mount-target-id fsmt-0123456789abcdef0 --region us-east-1
+
+--------------------------------------------------------------------
+12. Eliminar el sistema de archivos
+Descr: Elimina definitivamente el sistema y sus datos. Verifica primero el FileSystemId y confirma que se han eliminado todos sus destinos de montaje.
+--------------------------------------------------------------------
+
+aws efs delete-file-system --file-system-id fs-0123456789abcdef0 --region us-east-1
+
+Referencia oficial de AWS CLI v2
+https://docs.aws.amazon.com/cli/latest/reference/efs/
