@@ -1,0 +1,112 @@
+--------------------------------------------------------------------
+--******************************************************************
+Amazon Bedrock AgentCore | Guía rápida de AWS CLI v2
+  12 comandos de uso habitual 
+· Ejemplos para Bash / AWS CloudShell
+
+  Región de ejemplo: us-east-1. 
+  Sustituye la cuenta, los ARN y los ID ficticios por los que correspondan.
+
+Requisitos: 
+AWS CLI v2 con los comandos indicados, 
+credenciales con permisos y recursos desplegados.
+
+--------------------------------------------------------------------
+01. Listar runtimes
+Descr: Localiza el agente desplegado y copia su ID y su ARN para las consultas siguientes.
+--------------------------------------------------------------------
+
+aws bedrock-agentcore-control list-agent-runtimes --output json --region us-east-1
+
+
+--------------------------------------------------------------------
+02. Consultar un runtime
+Descr: Revisa el estado, el rol de ejecución y la configuración del agente antes de invocarlo.
+--------------------------------------------------------------------
+
+aws bedrock-agentcore-control get-agent-runtime --agent-runtime-id AgentePedidos-a1b2c3d4e5 --region us-east-1
+
+
+--------------------------------------------------------------------
+03. Listar endpoints del runtime
+Descr: Identifica los endpoints del agente y la versión de runtime a la que apunta cada uno.
+--------------------------------------------------------------------
+
+aws bedrock-agentcore-control list-agent-runtime-endpoints --agent-runtime-id AgentePedidos-a1b2c3d4e5 --region us-east-1
+
+
+--------------------------------------------------------------------
+04. Invocar el agente de pedidos
+Descr: Envía un pedido de prueba al endpoint DEFAULT y guarda el cuerpo de la respuesta en respuesta.json. El ejemplo supone un agente HTTP que acepta el campo prompt y devuelve JSON.
+--------------------------------------------------------------------
+
+aws bedrock-agentcore invoke-agent-runtime --agent-runtime-arn arn:aws:bedrock-agentcore:us-east-1:123456789012:runtime/AgentePedidos-a1b2c3d4e5 --qualifier DEFAULT --runtime-session-id 12345678-1234-4123-8123-123456789abc --content-type application/json --accept application/json --cli-binary-format raw-in-base64-out --payload '{"prompt":"Resume el pedido de prueba P-1001"}' respuesta.json --region us-east-1
+
+
+--------------------------------------------------------------------
+05. Listar harnesses
+Descr: Localiza el harness de la práctica y copia su identificador para consultar su configuración.
+--------------------------------------------------------------------
+
+aws bedrock-agentcore-control list-harnesses --output json --region us-east-1
+
+
+--------------------------------------------------------------------
+06. Inspeccionar un harness
+Descr: Recupera la configuración actual del harness para revisar el modelo y las herramientas del agente.
+--------------------------------------------------------------------
+
+aws bedrock-agentcore-control get-harness --harness-id AsistenteAula-f6g7h8j9k0 --region us-east-1
+
+
+--------------------------------------------------------------------
+07. Listar gateways
+Descr: Localiza el gateway que expone las herramientas del laboratorio y copia su identificador.
+--------------------------------------------------------------------
+
+aws bedrock-agentcore-control list-gateways --output json --region us-east-1
+
+
+--------------------------------------------------------------------
+08. Consultar un gateway
+Descr: Obtén la URL del gateway, su estado y el tipo de autorización configurado.
+--------------------------------------------------------------------
+
+aws bedrock-agentcore-control get-gateway --gateway-identifier aula-gateway-a1b2c3d4e5 --region us-east-1
+
+
+--------------------------------------------------------------------
+09. Listar destinos del gateway
+Descr: Identifica los targets registrados y comprueba su estado al investigar una herramienta ausente.
+--------------------------------------------------------------------
+
+aws bedrock-agentcore-control list-gateway-targets --gateway-identifier aula-gateway-a1b2c3d4e5 --region us-east-1
+
+
+--------------------------------------------------------------------
+10. Listar memorias
+Descr: Localiza el recurso de memoria que utiliza la aplicación y copia su ID.
+--------------------------------------------------------------------
+
+aws bedrock-agentcore-control list-memories --output json --region us-east-1
+
+
+--------------------------------------------------------------------
+11. Consultar estrategias de memoria
+Descr: Revisa la configuración del recurso, las estrategias definidas y la caducidad de los eventos.
+--------------------------------------------------------------------
+
+aws bedrock-agentcore-control get-memory --memory-id MemoriaAula-a1b2c3d4e5 --region us-east-1
+
+
+--------------------------------------------------------------------
+12. Leer los eventos de una sesión
+Descr: Recupera los eventos que la aplicación guardó para ese actor y esa sesión. Incluye el contenido para revisar la conversación de prueba.
+--------------------------------------------------------------------
+
+
+aws bedrock-agentcore list-events --memory-id MemoriaAula-a1b2c3d4e5 --actor-id alumno-demo --session-id 12345678-1234-4123-8123-123456789abc --include-payloads --region us-east-1
+
+Referencia oficial de AWS CLI v2
+https://docs.aws.amazon.com/cli/latest/reference/bedrock-agentcore-control/
+https://docs.aws.amazon.com/cli/latest/reference/bedrock-agentcore/
